@@ -2,7 +2,7 @@
 #include "limine.h"
 #include "Fonts/PSFfonts.hpp"
 #include "Framebuffer/Framebuffer.hpp"
-
+#include "Libc/Memory.hpp"
 #include <cstdint>
 #include <cstddef>
 
@@ -11,6 +11,19 @@ extern char _binary_Fonts_Font_psf_end[];
 extern char _binary_Fonts_Font_psf_size[];
 
 #define PIXEL uint32_t
+
+static uint8_t* backBuffer;
+static uint64_t backBufferSize;
+
+void TTY::init()
+{
+    struct limine_framebuffer* fb = Framebuffer::getFramebuffer(0);
+	uint64_t pitch = Framebuffer::getFramebufferPitch(fb);
+    backBufferSize = pitch * fb->height;
+    backBuffer = reinterpret_cast<uint8_t*>(Libc::Memory::kmalloc(backBufferSize)); 
+    Libc::Memory::kmemset(backBuffer, 0, backBufferSize);
+    Libc::Memory::kmemcpy64(backBuffer, fb->address, backBufferSize);
+}
 
 void TTY::putChar(uint16_t c, size_t cX, size_t cY, TTY::Color foregroundColor, TTY::Color backgroundColor)
 {
@@ -46,6 +59,10 @@ void TTY::putChar(uint16_t c, size_t cX, size_t cY, TTY::Color foregroundColor, 
 		{
             *((PIXEL*)(base + line)) = (*currentByte & mask) ? static_cast<uint32_t>(foregroundColor)
                                                             : static_cast<uint32_t>(backgroundColor);
+            
+            if (backBuffer)
+                *((PIXEL*)(backBuffer + line)) = (*currentByte & mask) ? static_cast<uint32_t>(foregroundColor)
+                                                                : static_cast<uint32_t>(backgroundColor);
             mask >>= 1;
             if (mask == 0){
                 /* We have read this byte of the glyph.
@@ -61,16 +78,24 @@ void TTY::putChar(uint16_t c, size_t cX, size_t cY, TTY::Color foregroundColor, 
     }
 }
 
-static size_t y = -1;
-static size_t x = 0;
+static uint64_t y = -1;
+static uint64_t x = 0;
 void TTY::putString(const char* str,  TTY::Color foregroundColor, TTY::Color backgroundColor)
 {
+    PSF_font *font = (PSF_font*)&_binary_Fonts_Font_psf_start;
+    struct limine_framebuffer* fb = Framebuffer::getFramebuffer(0);
+
     while (*str)
     {
         if (*str == '\n')
         {
             y++;          // move down one character row
             x = 0;  // reset to left margin
+            if (y >= (fb->height / font->height))
+            {
+                scrollLine(font->height, TTY::Color::BLACK);
+                y = (fb->height / font->height) - 1;
+            }
         }
         else
         {
@@ -99,4 +124,28 @@ void TTY::putString(const char* str,  TTY::Color foregroundColor)
         }
         str++;
     }
+}
+
+void TTY::scrollLine(uint64_t pixels, TTY::Color backgroundColor)
+{
+    struct limine_framebuffer* fb = Framebuffer::getFramebuffer(0);
+	uint64_t pitch = Framebuffer::getFramebufferPitch(fb);
+	uint8_t* base = (uint8_t*)fb->address;
+
+    if (pixels == 0 || pixels >= fb->height) return;
+
+    size_t moveBytes = (fb->height - pixels) * pitch;
+    Libc::Memory::kmemmove(backBuffer, backBuffer + (pixels * pitch), moveBytes);
+
+    for (size_t y = fb->height - pixels; y < fb->height; y++) 
+    {
+        uint32_t* row = (uint32_t *)(backBuffer + (y * pitch));
+        for (size_t x = 0; x < fb->width; x++) 
+        {
+            row[x] = static_cast<uint32_t>(backgroundColor);
+        }
+    }
+
+    Libc::Memory::kmemcpy64(fb->address, (void*)backBuffer, backBufferSize);
+    // Libc::Memory::kmemcpy(fb->address, (void*)backBuffer, backBufferSize);
 }

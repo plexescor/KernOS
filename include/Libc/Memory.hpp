@@ -29,6 +29,8 @@ namespace Libc
         bool kmallocInit(uint64_t heapStart, uint64_t heapSize);
         void* kmalloc(uint64_t size);
         void kmemcpy(void* destination,const void* source, size_t size);
+        void kmemcpy64(void* destination,const void* source, size_t size);
+        void kmemmove(void* destination,const void* source, size_t size);
         void kfree(void* address);
     }
 }

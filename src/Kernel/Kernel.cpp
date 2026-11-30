@@ -29,19 +29,22 @@ static void halt()
 // TODO; Change all acronyms to uppercase
 const char* uint64ToString(uint64_t value, char* bufferOut, int bufferSize)
 {
-    if (bufferSize < 21) {
+    if (bufferSize < 21) 
+    {
         return "";
     }
 
     int index = bufferSize - 1;
     bufferOut[index] = '\0';
 
-    if (value == 0) {
+    if (value == 0) 
+    {
         bufferOut[--index] = '0';
         return &bufferOut[index];
     }
 
-    while (value > 0) {
+    while (value > 0) 
+    {
         index--;
         bufferOut[index] = '0' + (value % 10);
         value /= 10;
@@ -225,6 +228,10 @@ extern "C" void kernelMain()
     TTY::putString("[ OK ] ", TTY::Color::LIME);
     TTY::putString("Filesystem KoreFS intialised...\n", TTY::Color::WHITE);
 
+    TTY::init();
+    TTY::putString("[ OK ] ", TTY::Color::LIME);
+    TTY::putString("TTY initialised...\n", TTY::Color::WHITE);
+    
     // Finished
     TTY::putString("[ OK ] ", TTY::Color::LIME);
     TTY::putString("All initialization stages completed.\n", TTY::Color::WHITE);

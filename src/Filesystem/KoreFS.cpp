@@ -30,6 +30,25 @@ bool Filesystem::KoreFS::driveHeaderExists()
         return false;
     }
 
+    // Verify magic matches "KOREFS  " before confirming the header exists
+    const char expectedMagic[8] = {'K', 'O', 'R', 'E', 'F', 'S', ' ', ' '};
+    for (size_t i = 0; i < 8; i++)
+    {
+        if (header->magic[i] != expectedMagic[i]) return false;
+    }
+
+    return true;
+}
+
+void Filesystem::KoreFS::printDriveHeader()
+{
+    std::optional<DriveHeader> header = readDriveheader();
+    if (!header.has_value())
+    {
+        ::TTY::putString("[KOREFS] Failed to read DriveHeader.\n", ::TTY::Color::RED);
+        return;
+    }
+
     // Safely null-terminate the 8-byte magic array before printing
     char magicStr[9];
     Libc::Memory::kmemcpy(magicStr, header->magic, 8);
@@ -77,14 +96,6 @@ bool Filesystem::KoreFS::driveHeaderExists()
     ::TTY::putString(uint64ToString(header->reservedRegionSpan, numBuf, sizeof(numBuf)), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
-    // Verify magic matches "KOREFS  " before confirming the header exists
-    const char expectedMagic[8] = {'K', 'O', 'R', 'E', 'F', 'S', ' ', ' '};
-    for (size_t i = 0; i < 8; i++)
-    {
-        if (header->magic[i] != expectedMagic[i]) return false;
-    }
-
-    return true;
 }
 
 

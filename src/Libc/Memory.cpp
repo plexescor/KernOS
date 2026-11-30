@@ -183,3 +183,41 @@ void Libc::Memory::kmemcpy(void* destination,const void* source, size_t size)
         destinationByte[i] = sourceByte[i];
     }
 }
+
+void Libc::Memory::kmemcpy64(void* destination,const void* source, size_t size)
+{
+    size_t qwords = size / 8;
+    size_t remainder = size % 8;
+
+    asm volatile (
+        "rep movsq\n\t"
+        "mov %[rem], %%rcx\n\t"
+        "rep movsb"
+        : "+D"(destination), "+S"(source), "+c"(qwords)
+        : [rem]"r"(remainder)
+        : "memory"
+    );
+}
+
+void Libc::Memory::kmemmove(void* destination, const void* source, size_t size)
+{
+    uint8_t* destinationByte = reinterpret_cast<uint8_t*>(destination);
+    const uint8_t* sourceByte = reinterpret_cast<const uint8_t*>(source);
+
+    if (destinationByte == sourceByte || size == 0) return;
+
+    if (destinationByte < sourceByte)
+    {
+        for (size_t i = 0; i < size; i++)
+        {
+            destinationByte[i] = sourceByte[i];
+        }
+    }
+    else 
+    {
+        for (size_t i = size; i > 0; i--)
+        {
+            destinationByte[i - 1] = sourceByte[i - 1];
+        }
+    }
+}

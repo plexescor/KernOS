@@ -1,6 +1,5 @@
 [
   {
-    "file": "src/Kernel/Kernel.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -26,15 +25,15 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "src/Kernel/Kernel.cpp",
       "-o",
-      "build/Kernel/Kernel.o"
+      "build/Kernel/Kernel.o",
+      "src/Kernel/Kernel.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/Kernel/Kernel.o"
+    "file": "/home/plexescor/Projects/KernOS/src/Kernel/Kernel.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/Kernel/Kernel.o"
   },
   {
-    "file": "src/Framebuffer/Framebuffer.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -60,15 +59,15 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "src/Framebuffer/Framebuffer.cpp",
       "-o",
-      "build/Framebuffer/Framebuffer.o"
+      "build/Framebuffer/Framebuffer.o",
+      "src/Framebuffer/Framebuffer.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/Framebuffer/Framebuffer.o"
+    "file": "/home/plexescor/Projects/KernOS/src/Framebuffer/Framebuffer.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/Framebuffer/Framebuffer.o"
   },
   {
-    "file": "src/TTY/TTY.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -94,28 +93,15 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "src/TTY/TTY.cpp",
       "-o",
-      "build/TTY/TTY.o"
+      "build/TTY/TTY.o",
+      "src/TTY/TTY.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/TTY/TTY.o"
+    "file": "/home/plexescor/Projects/KernOS/src/TTY/TTY.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/TTY/TTY.o"
   },
   {
-    "file": "src/Boot/Boot.asm",
-    "arguments": [
-      "/usr/bin/nasm",
-      "-f",
-      "elf64",
-      "src/Boot/Boot.asm",
-      "-o",
-      "build/Boot/Boot.asm.o"
-    ],
-    "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/Boot/Boot.asm.o"
-  },
-  {
-    "file": "src/GDT/GDT.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -141,28 +127,15 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "src/GDT/GDT.cpp",
       "-o",
-      "build/GDT/GDT.o"
+      "build/GDT/GDT.o",
+      "src/GDT/GDT.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/GDT/GDT.o"
+    "file": "/home/plexescor/Projects/KernOS/src/GDT/GDT.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/GDT/GDT.o"
   },
   {
-    "file": "src/GDT/GDT.asm",
-    "arguments": [
-      "/usr/bin/nasm",
-      "-f",
-      "elf64",
-      "src/GDT/GDT.asm",
-      "-o",
-      "build/GDT/GDT.asm.o"
-    ],
-    "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/GDT/GDT.asm.o"
-  },
-  {
-    "file": "src/IDT/IDT.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -188,28 +161,15 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "src/IDT/IDT.cpp",
       "-o",
-      "build/IDT/IDT.o"
+      "build/IDT/IDT.o",
+      "src/IDT/IDT.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/IDT/IDT.o"
+    "file": "/home/plexescor/Projects/KernOS/src/IDT/IDT.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/IDT/IDT.o"
   },
   {
-    "file": "src/IDT/IDT.asm",
-    "arguments": [
-      "/usr/bin/nasm",
-      "-f",
-      "elf64",
-      "src/IDT/IDT.asm",
-      "-o",
-      "build/IDT/IDT.asm.o"
-    ],
-    "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/IDT/IDT.asm.o"
-  },
-  {
-    "file": "src/IO/PortIO.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -235,15 +195,15 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "src/IO/PortIO.cpp",
       "-o",
-      "build/IO/PortIO.o"
+      "build/IO/PortIO.o",
+      "src/IO/PortIO.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/IO/PortIO.o"
+    "file": "/home/plexescor/Projects/KernOS/src/IO/PortIO.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/IO/PortIO.o"
   },
   {
-    "file": "src/IO/Keyboard.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -269,15 +229,15 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "src/IO/Keyboard.cpp",
       "-o",
-      "build/IO/Keyboard.o"
+      "build/IO/Keyboard.o",
+      "src/IO/Keyboard.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/IO/Keyboard.o"
+    "file": "/home/plexescor/Projects/KernOS/src/IO/Keyboard.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/IO/Keyboard.o"
   },
   {
-    "file": "src/IO/PCI.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -303,15 +263,15 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "src/IO/PCI.cpp",
       "-o",
-      "build/IO/PCI.o"
+      "build/IO/PCI.o",
+      "src/IO/PCI.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/IO/PCI.o"
+    "file": "/home/plexescor/Projects/KernOS/src/IO/PCI.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/IO/PCI.o"
   },
   {
-    "file": "src/CPU/APIC.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -337,15 +297,15 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "src/CPU/APIC.cpp",
       "-o",
-      "build/CPU/APIC.o"
+      "build/CPU/APIC.o",
+      "src/CPU/APIC.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/CPU/APIC.o"
+    "file": "/home/plexescor/Projects/KernOS/src/CPU/APIC.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/CPU/APIC.o"
   },
   {
-    "file": "src/CPU/MSR.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -371,15 +331,15 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "src/CPU/MSR.cpp",
       "-o",
-      "build/CPU/MSR.o"
+      "build/CPU/MSR.o",
+      "src/CPU/MSR.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/CPU/MSR.o"
+    "file": "/home/plexescor/Projects/KernOS/src/CPU/MSR.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/CPU/MSR.o"
   },
   {
-    "file": "src/CPU/ACPI.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -405,15 +365,15 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "src/CPU/ACPI.cpp",
       "-o",
-      "build/CPU/ACPI.o"
+      "build/CPU/ACPI.o",
+      "src/CPU/ACPI.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/CPU/ACPI.o"
+    "file": "/home/plexescor/Projects/KernOS/src/CPU/ACPI.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/CPU/ACPI.o"
   },
   {
-    "file": "src/Memory/PhysicalMemoryManager.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -439,15 +399,15 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "src/Memory/PhysicalMemoryManager.cpp",
       "-o",
-      "build/Memory/PhysicalMemoryManager.o"
+      "build/Memory/PhysicalMemoryManager.o",
+      "src/Memory/PhysicalMemoryManager.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/Memory/PhysicalMemoryManager.o"
+    "file": "/home/plexescor/Projects/KernOS/src/Memory/PhysicalMemoryManager.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/Memory/PhysicalMemoryManager.o"
   },
   {
-    "file": "src/Memory/VirtualMemoryManager.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -473,15 +433,15 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "src/Memory/VirtualMemoryManager.cpp",
       "-o",
-      "build/Memory/VirtualMemoryManager.o"
+      "build/Memory/VirtualMemoryManager.o",
+      "src/Memory/VirtualMemoryManager.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/Memory/VirtualMemoryManager.o"
+    "file": "/home/plexescor/Projects/KernOS/src/Memory/VirtualMemoryManager.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/Memory/VirtualMemoryManager.o"
   },
   {
-    "file": "src/Libc/Memory.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -507,15 +467,15 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "src/Libc/Memory.cpp",
       "-o",
-      "build/Libc/Memory.o"
+      "build/Libc/Memory.o",
+      "src/Libc/Memory.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/Libc/Memory.o"
+    "file": "/home/plexescor/Projects/KernOS/src/Libc/Memory.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/Libc/Memory.o"
   },
   {
-    "file": "drivers/IO/NVMe.cpp",
     "arguments": [
       "/usr/bin/g++",
       "-ffreestanding",
@@ -541,11 +501,46 @@
       "-Ilimine",
       "-Iinclude_Drivers",
       "-c",
-      "drivers/IO/NVMe.cpp",
       "-o",
-      "build/drivers/IO/NVMe.o"
+      "build/Filesystem/KoreFS.o",
+      "src/Filesystem/KoreFS.cpp"
     ],
     "directory": "/home/plexescor/Projects/KernOS",
-    "output": "build/drivers/IO/NVMe.o"
+    "file": "/home/plexescor/Projects/KernOS/src/Filesystem/KoreFS.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/Filesystem/KoreFS.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/g++",
+      "-ffreestanding",
+      "-fno-stack-protector",
+      "-fno-stack-check",
+      "-fno-lto",
+      "-fno-PIC",
+      "-fno-PIE",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-m64",
+      "-mno-80387",
+      "-mno-mmx",
+      "-mno-sse",
+      "-mno-sse2",
+      "-mno-red-zone",
+      "-mcmodel=kernel",
+      "-std=c++23",
+      "-Wall",
+      "-Wextra",
+      "-O2",
+      "-Iinclude",
+      "-Ilimine",
+      "-Iinclude_Drivers",
+      "-c",
+      "-o",
+      "build/drivers/IO/NVMe.o",
+      "drivers/IO/NVMe.cpp"
+    ],
+    "directory": "/home/plexescor/Projects/KernOS",
+    "file": "/home/plexescor/Projects/KernOS/drivers/IO/NVMe.cpp",
+    "output": "/home/plexescor/Projects/KernOS/build/drivers/IO/NVMe.o"
   }
 ]

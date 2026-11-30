@@ -31,7 +31,9 @@ namespace TTY
         MAROON      = 0x800000,
         SILVER      = 0xC0C0C0
     };
+    void init();
     void putChar(uint16_t c, size_t cX, size_t cY, Color foregroundColor, Color backgroundColor);
     void putString(const char* str, Color foregroundColor, Color backgroundColor);
     void putString(const char* str, Color foregroundColor);
+    void scrollLine(uint64_t pixels, TTY::Color backgroundColor);
 } // TTY

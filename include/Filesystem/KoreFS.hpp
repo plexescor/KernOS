@@ -55,6 +55,7 @@ namespace Filesystem
         // constexpr char MAGIC_BYTE[8] = {'K', 'O', 'R', 'E', 'F', 'S', ' ', ' '};
         bool writeFreeRegion(FreeRegion* freeRegion, uint64_t driveHeaderStart);
         bool driveHeaderExists();
+        void printDriveHeader();
         bool initialise();
         bool writeDriveHeader();
         std::optional<DriveHeader> readDriveheader();
