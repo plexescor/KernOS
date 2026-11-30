@@ -1,0 +1,138 @@
+KERNOS COMMERCIAL LICENSE
+Copyright (C) 2026 Abhijot Singh
+All rights reserved.
+Contact: saraswal2010@gmail.com
+
+═══════════════════════════════════════════════════════
+
+1. DEFINITIONS
+
+"KernOS" refers to the operating system kernel, associated drivers,
+libraries, tools, and documentation developed and owned by Abhijot Singh,
+available at https://github.com/plexescor/KernOS.
+
+"Licensor" refers to Abhijot Singh, the sole copyright holder of KernOS.
+
+"Licensee" refers to the individual, company, or organization purchasing
+and accepting this Commercial License.
+
+"Commercial Use" refers to any use of KernOS in a product, service, or
+internal system where the Licensee does not wish to comply with the terms
+of the GNU General Public License v3.0, specifically the requirement to
+make source code publicly available.
+
+"Licensed Product" refers to any product, service, or system the Licensee
+builds using KernOS under this license.
+
+═══════════════════════════════════════════════════════
+
+2. GRANT OF RIGHTS
+
+Upon payment of the applicable license fee and acceptance of these terms,
+the Licensor grants the Licensee a perpetual, worldwide, non-exclusive,
+non-transferable license to:
+
+  a) Use, install, and run KernOS in their products and internal systems
+  b) Modify KernOS for their own purposes
+  c) Distribute KernOS as part of their Licensed Product to end users
+  d) Build closed source, proprietary software and systems on top of KernOS
+  e) Keep their modifications and products built on KernOS private and
+     proprietary, without any obligation to release source code
+
+═══════════════════════════════════════════════════════
+
+3. RESTRICTIONS
+
+The Licensee may NOT:
+
+  a) Sublicense KernOS to third parties. This license is granted to the
+     Licensee only. If a third party wants to use KernOS commercially,
+     they must obtain their own license from the Licensor directly.
+
+  b) Claim ownership of KernOS itself. The Licensee may claim ownership
+     of their own modifications and products but not the original KernOS
+     codebase.
+
+  c) Remove or alter copyright notices, license headers, or attribution
+     in the KernOS source code.
+
+  d) Use the name "KernOS" or "Abhijot Singh" to endorse or promote their
+     Licensed Product without prior written permission.
+
+  e) Transfer this license to another individual or organization without
+     written permission from the Licensor.
+
+═══════════════════════════════════════════════════════
+
+4. PAYMENT
+
+  a) This is a one-time license fee. No recurring payments or royalties
+     are required after the initial payment unless otherwise agreed in
+     writing.
+
+  b) Pricing is determined on a case by case basis. Contact the Licensor
+     at saraswal2010@gmail.com to discuss pricing before use.
+
+  c) The license is not valid until payment has been confirmed in writing
+     by the Licensor.
+
+  d) The license fee is non-refundable once confirmed and granted.
+
+═══════════════════════════════════════════════════════
+
+5. OWNERSHIP AND COPYRIGHT
+
+  a) KernOS is and remains the sole intellectual property of Abhijot Singh.
+
+  b) This license does not transfer any ownership, copyright, or
+     intellectual property rights to the Licensee.
+
+  c) The Licensee retains full ownership of their own original code,
+     modifications, and products built on top of KernOS. Only the
+     underlying KernOS codebase remains property of the Licensor.
+
+═══════════════════════════════════════════════════════
+
+6. TERMINATION
+
+  a) This license is effective until terminated.
+
+  b) The Licensor may terminate this license immediately and without
+     notice if the Licensee breaches any term of this agreement.
+
+  c) Upon termination the Licensee must immediately stop using, 
+     distributing, and deploying KernOS in all their products and systems.
+
+  d) Termination does not entitle the Licensee to a refund.
+
+═══════════════════════════════════════════════════════
+
+7. DISCLAIMER OF WARRANTY AND LIMITATION OF LIABILITY
+
+KERNOS IS PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.
+
+IN NO EVENT SHALL ABHIJOT SINGH BE LIABLE FOR ANY CLAIM, DAMAGES, OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE,
+ARISING FROM, OUT OF, OR IN CONNECTION WITH KERNOS OR THE USE OF KERNOS,
+INCLUDING BUT NOT LIMITED TO LOSS OF DATA, LOSS OF PROFITS, SYSTEM
+FAILURE, OR ANY OTHER DIRECT, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES.
+
+USE OF KERNOS UNDER THIS LICENSE IS ENTIRELY AT THE LICENSEE'S OWN RISK.
+
+═══════════════════════════════════════════════════════
+
+8. GOVERNING LAW
+
+This license shall be governed by and interpreted in accordance with
+applicable law. Any disputes arising from this license shall be resolved
+between the parties in good faith before pursuing legal action.
+
+═══════════════════════════════════════════════════════
+
+For commercial licensing inquiries contact:
+Abhijot Singh
+saraswal2010@gmail.com
+https://github.com/plexescor/KernOS

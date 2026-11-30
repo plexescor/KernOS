@@ -83,4 +83,12 @@ The first public release will target machines with Radeon 860M or 840M (RDNA 3.5
 
 ## License
 
-GPL-3.0
+KernOS is dual licensed.
+
+**Open Source — GPL 3.0**
+Free to use for any project that complies with the terms of the GNU General Public License v3.0, including making source code publicly available. See [LICENSE](LICENSE) for full terms.
+
+**Commercial License**
+For individuals, companies, or organizations that want to use KernOS in a closed source product without GPL obligations. One time fee, contact for pricing.
+
+See [LICENSE.commercial](LICENSE.commercial) for full terms or contact **saraswal2010@gmail.com** for inquiries.
