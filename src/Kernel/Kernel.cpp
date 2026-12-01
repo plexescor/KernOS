@@ -8,6 +8,7 @@
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
 #include "Commander/Commander.hpp"
+#include "Libc/String.hpp"
 
 #include "limine.h"
 
@@ -240,7 +241,13 @@ extern "C" void kernelMain()
     TTY::putString("[BOOT] ", TTY::Color::CYAN);
     TTY::putString("Welcome to KernOS! Try typing...\n", TTY::Color::WHITE);
 
-
+    Libc::String::KString string = "PlexescorTheGOAT\n";
+    if (string == "PlexescorTheGOAT\n")
+    {
+        TTY::putString("[TEST] ", TTY::Color::CYAN);
+        TTY::putString(string.toCString(), TTY::Color::WHITE);
+    }
+    
     while (true)
     {
         Commander::handleCommander();

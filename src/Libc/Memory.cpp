@@ -68,6 +68,7 @@ bool Libc::Memory::kgrowHeap(uint64_t size, Libc::Memory::BlockHeader* lastBlock
         uint64_t physicalAddress = pmm_G->allocFrame();
         if (!physicalAddress) return false;
         vmm_G->mapPage(lastAddress + page * 4096, physicalAddress, PAGE_PRESENT | PAGE_WRITABLE | PAGE_NX);
+        // Libc::Memory::kmemset((void*)physicalAddress, 0, 4096);
     }
 
     // Now if the last block is free, then just extend it
