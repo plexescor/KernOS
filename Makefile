@@ -36,8 +36,10 @@ SRCS_CXX := src/Kernel/Kernel.cpp \
 			 src/Memory/PhysicalMemoryManager.cpp \
 			 src/Memory/VirtualMemoryManager.cpp \
 			 src/Libc/Memory.cpp \
-			 src/Filesystem/KoreFS.cpp \
-			 drivers/IO/NVMe.cpp
+			 src/Filesystem/VirtualFilesystem.cpp \
+			 src/Commander/Commander.cpp \
+			 drivers/IO/NVMe.cpp \
+			 drivers/Filesystem/KoreFS.cpp
 SRCS_ASM := src/Boot/Boot.asm \
 			 src/GDT/GDT.asm \
 			 src/IDT/IDT.asm
@@ -59,9 +61,11 @@ OBJS := build/Kernel/Kernel.o \
 		build/Memory/PhysicalMemoryManager.o \
 		build/Memory/VirtualMemoryManager.o \
 		build/Libc/Memory.o \
-		build/Filesystem/KoreFS.o \
+		build/Filesystem/VirtualFilesystem.o \
+		build/Commander/Commander.o \
 		Fonts/Font.o \
-		build/drivers/IO/NVMe.o
+		build/drivers/IO/NVMe.o \
+		build/drivers/Filesystem/KoreFS.o
 
 # Targets
 .PHONY: all iso run clean

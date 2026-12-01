@@ -7,11 +7,10 @@
 #include "CPU/ACPI.hpp"
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
-#include "Filesystem/KoreFS.hpp"
-#include "IO/PortIO.hpp"
 #include "limine.h"
 
 #include "Drivers/IO/NVMe.hpp"
+#include "Drivers/Filesystem/KoreFS.hpp"
 
 PhysicalMemoryManager* pmm_G = nullptr;
 VirtualMemoryManager* vmm_G = nullptr;

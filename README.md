@@ -60,7 +60,7 @@ The roadmap roughly in order:
 
 - NVMe driver and KoreFS (custom) filesystem
 - Userspace, ELF loader, syscalls, scheduler
-- Libc and shell
+- Libc and Commander
 - Port GCC
 - Ethernet driver
 - WiFi driver for RTL8852BE

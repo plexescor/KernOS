@@ -10,6 +10,8 @@ static bool shiftPressed = false;
 static bool capslockPressed = false;
 static bool extendedMode = false; // Not used currently :)
 
+volatile uint8_t latestScanCode = '\0';
+
 static const char ASCIIMap_Normal[] =
 {
     0,  27, '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', '\b',
@@ -71,11 +73,26 @@ char IO::Keyboard::translateScanCode(uint8_t code)
     return ASCII;
 }
 
+uint8_t IO::Keyboard::getScanCode()
+{
+    uint8_t code = latestScanCode;
+    latestScanCode = '\0';
+    return code;
+}
+
+char IO::Keyboard::getChar()
+{
+    uint8_t code = latestScanCode;
+    latestScanCode = '\0';
+    return IO::Keyboard::translateScanCode(code);
+}
+
 void IO::Keyboard::handleKeyboardInterrupt()
 {
 
     // Get the scancode from the hardware port
     uint8_t scanCode = Port::inb(KEYBOARD_IO_PORT);
+    latestScanCode = scanCode;
     // If its not a release scanCode
     char c = IO::Keyboard::translateScanCode(scanCode);
     // TTY::putString("K", TTY::Color::MAGENTA);
