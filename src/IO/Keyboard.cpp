@@ -94,13 +94,13 @@ void IO::Keyboard::handleKeyboardInterrupt()
     uint8_t scanCode = Port::inb(KEYBOARD_IO_PORT);
     latestScanCode = scanCode;
     // If its not a release scanCode
-    char c = IO::Keyboard::translateScanCode(scanCode);
+    // char c = IO::Keyboard::translateScanCode(scanCode);
     // TTY::putString("K", TTY::Color::MAGENTA);
-    if (c != '\0')
-    {
-        char translated[2] = { c, '\0' };
-        TTY::putString(translated, TTY::Color::SILVER, TTY::Color::BLACK);
-    }
+    // if (c != '\0')
+    // {
+    //     char translated[2] = { c, '\0' };
+    //     TTY::putString(translated, TTY::Color::SILVER, TTY::Color::BLACK);
+    // }
 
     // Tell we handled it
     CPU::APIC::LAPICEOI();

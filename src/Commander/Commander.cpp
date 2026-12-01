@@ -3,10 +3,13 @@
 #include "Memory/VirtualMemoryManager.hpp"
 #include "TTY/TTY.hpp"
 
+#include "Libc/String.hpp" 
+
 static char wordBuffer[128] = {'\0'};
 static int bufferIndex = 0;
 
 extern VirtualMemoryManager* vmm_G;
+extern const char* uint64ToString(uint64_t value, char* bufferOut, int bufferSize);
 
 void Commander::handleCommander()
 {
@@ -17,10 +20,11 @@ void Commander::handleCommander()
     if (current == '\n')
     {
         wordBuffer[bufferIndex] = '\0';
-        TTY::putString(wordBuffer, TTY::Color::WHITE);
+        // TTY::putString(wordBuffer, TTY::Color::WHITE);
         TTY::putString("\n", TTY::Color::WHITE);
 
         // TODO execute command
+        executeCommand(wordBuffer);
         bufferIndex = 0;
         wordBuffer[0] = '\0';
         return;
@@ -39,11 +43,16 @@ void Commander::handleCommander()
 
 bool Commander::executeCommand(const char* command)
 {
-    if (command == "test")
+    if (Libc::String::kstrcmp(command, "test") == 0)
     {
-        TTY::putString("[COMMANDER] ", TTY::Color::CYAN);
-        TTY::putString("Command 'test' tested successfully ", TTY::Color::CYAN);
+        // TTY::putString("[COMMANDER] ", TTY::Color::CYAN);
+        TTY::putString("Command 'test' tested successfully\n", TTY::Color::WHITE);
         return true;
     }
+    if (Libc::String::kstrcmp(command, "fetch") == 0)
+    {
+
+    }
+    TTY::putString("[COMMANDER] Running the command failed!\n", TTY::Color::WHITE);
     return false;
 }

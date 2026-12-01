@@ -7,6 +7,8 @@
 #include "CPU/ACPI.hpp"
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
+#include "Commander/Commander.hpp"
+
 #include "limine.h"
 
 #include "Drivers/IO/NVMe.hpp"
@@ -240,5 +242,8 @@ extern "C" void kernelMain()
 
 
     while (true)
+    {
+        Commander::handleCommander();
         __asm__("hlt");
+    }
 }

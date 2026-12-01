@@ -36,6 +36,7 @@ SRCS_CXX := src/Kernel/Kernel.cpp \
 			 src/Memory/PhysicalMemoryManager.cpp \
 			 src/Memory/VirtualMemoryManager.cpp \
 			 src/Libc/Memory.cpp \
+			 src/Libc/String.cpp \
 			 src/Filesystem/VirtualFilesystem.cpp \
 			 src/Commander/Commander.cpp \
 			 drivers/IO/NVMe.cpp \
@@ -61,6 +62,7 @@ OBJS := build/Kernel/Kernel.o \
 		build/Memory/PhysicalMemoryManager.o \
 		build/Memory/VirtualMemoryManager.o \
 		build/Libc/Memory.o \
+		build/Libc/String.o \
 		build/Filesystem/VirtualFilesystem.o \
 		build/Commander/Commander.o \
 		Fonts/Font.o \
