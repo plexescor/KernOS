@@ -27,6 +27,9 @@ volatile struct limine_hhdm_request HHDMRequest =
 
 PhysicalMemoryManager::PhysicalMemoryManager()
 {
+    this->totalUsable = 0;
+    this->usedPages = 0;
+    this->freePages = 0;
     this->findMaxAndUsableMemory();
     bool _ = this->initialiseBitmap();
 }
@@ -116,6 +119,7 @@ bool PhysicalMemoryManager::initialiseBitmap()
         for (uint64_t j = base; j < base + count; j++)
         {
             bitmap[j/8] &= ~(1 << (j % 8));
+            this->freePages++;
         }
     }
     // Now mark the pages used by our bitmap itself as used
@@ -126,9 +130,13 @@ bool PhysicalMemoryManager::initialiseBitmap()
     for (uint64_t j = bitmapPageStart; j < bitmapPageStart + bitmapPageSpan; j++)
     {
         bitmap[j / 8] |= (1 << (j % 8));
+        this->freePages--;
+        this->usedPages++;
     }
     bitmap[0] |= (1 << 0);
-
+    this->freePages--;
+    this->usedPages++;
+    this->totalPages = this->freePages + this->usedPages;
     return true;
 }
 
@@ -150,6 +158,8 @@ uint64_t PhysicalMemoryManager::allocFrame()
             {
                 bitmap[byte] |= (1 << bit);
                 uint64_t page = byte * 8 + bit;
+                this->freePages--;
+                this->usedPages++;
                 return page * PAGE_SIZE;
             }
         }
@@ -171,4 +181,6 @@ void PhysicalMemoryManager::freeFrame(uint64_t address)
     uint64_t bit = page % 8;
 
     bitmap[byte] &= ~(1 << bit);
+    this->usedPages--;
+    this->freePages++;
 }
