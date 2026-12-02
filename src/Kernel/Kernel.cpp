@@ -242,7 +242,8 @@ extern "C" void kernelMain()
     TTY::putString("Welcome to KernOS! Try typing...\n", TTY::Color::WHITE);
 
     Libc::String::KString string = "PlexescorTheGOAT\n";
-    if (string == "PlexescorTheGOAT\n")
+    string = "67\n";
+    if (string == "67\n")
     {
         TTY::putString("[TEST] ", TTY::Color::CYAN);
         TTY::putString(string.toCString(), TTY::Color::WHITE);

@@ -10,6 +10,7 @@ namespace Libc::String
     {
         public:
             bool operator==(const char* other) const;
+            Libc::String::KString& operator=(const char* other);
             KString(const char* string);
             ~KString();
 

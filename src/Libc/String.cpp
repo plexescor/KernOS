@@ -8,6 +8,22 @@ bool Libc::String::KString::operator==(const char* other) const
     return Libc::String::kstrcmp(toCString(), other) == 0;
 }
 
+Libc::String::KString& Libc::String::KString::operator=(const char* other)
+{
+    if (this->characterBuffer == other) return *this;
+
+    uint64_t newLength = kstrlen(other);
+    uint64_t requiredCapacity = newLength + 1;
+
+    if (requiredCapacity > this->totalAllocatedCapacity)
+    {
+        if (!increaseCapacity(requiredCapacity)) return *this;
+    }
+    Libc::Memory::kmemcpy64((void*)(this->characterBuffer), (void*)other, requiredCapacity);
+    this->length = requiredCapacity;
+    return *this;
+}
+
 Libc::String::KString::KString(const char* string)
 {
     char* buffer = reinterpret_cast<char*>(Libc::Memory::kmalloc(1));
