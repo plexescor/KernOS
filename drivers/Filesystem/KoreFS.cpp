@@ -1,8 +1,10 @@
 #include "Drivers/Filesystem/KoreFS.hpp"
+#include "Filesystem/VirtualFilesystem.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
 #include "TTY/TTY.hpp"
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Libc/Memory.hpp"
+#include "Libc/String.hpp"
 
 #include "Drivers/IO/NVMe.hpp" // May need to make an abstraction
 #include <cstdint>
@@ -15,13 +17,32 @@
 // FUTURE may need to update the starting LBA of our header to be compliant with the one 
 // told by the GPT header
 
+using namespace Libc::String;
+
 extern PhysicalMemoryManager* pmm_G;
 extern VirtualMemoryManager* vmm_G;
 extern void uint64ToHex(uint64_t value, char* buffer);
 extern const char* uint64ToString(uint64_t value, char* bufferOut, int bufferSize);
 
+VirtualFileSystem::VirtualFileSystemDriver KoreFSDriver = 
+{
+    .name = "KoreFS",
+    .initialise = Drivers::Filesystem::KoreFS::initialise,
+    .readFile = Drivers::Filesystem::KoreFS::readFile,
+    .writeFile = Drivers::Filesystem::KoreFS::writeFile,
+    .deleteFile = Drivers::Filesystem::KoreFS::deleteFile,
+    .fileExists = Drivers::Filesystem::KoreFS::fileExists,
+    .createDirectory = Drivers::Filesystem::KoreFS::createDirectory,
+    .deleteDirectory = Drivers::Filesystem::KoreFS::deleteDirectory,
+    .directoryExists = Drivers::Filesystem::KoreFS::directoryExists
+};
 
-bool Filesystem::KoreFS::driveHeaderExists()
+VirtualFileSystem::VirtualFileSystemDriver* Drivers::Filesystem::KoreFS::getVFSDriver()
+{
+    return &KoreFSDriver;
+}
+
+bool Drivers::Filesystem::KoreFS::driveHeaderExists()
 {
     std::optional<DriveHeader> header = readDriveheader();
     if (!header.has_value())
@@ -36,11 +57,10 @@ bool Filesystem::KoreFS::driveHeaderExists()
     {
         if (header->magic[i] != expectedMagic[i]) return false;
     }
-
     return true;
 }
 
-void Filesystem::KoreFS::printDriveHeader()
+void Drivers::Filesystem::KoreFS::printDriveHeader()
 {
     std::optional<DriveHeader> header = readDriveheader();
     if (!header.has_value())
@@ -99,7 +119,7 @@ void Filesystem::KoreFS::printDriveHeader()
 }
 
 
-bool Filesystem::KoreFS::initialise()
+bool Drivers::Filesystem::KoreFS::initialise()
 {
     if (!driveHeaderExists())
     {
@@ -111,7 +131,7 @@ bool Filesystem::KoreFS::initialise()
     return true;
 }
 
-bool Filesystem::KoreFS::writeDriveHeader()
+bool Drivers::Filesystem::KoreFS::writeDriveHeader()
 {
     TTY::putString("[INIT] ", TTY::Color::CYAN);
     TTY::putString("Drive header doesnt exist, writing it...\n", TTY::Color::WHITE);
@@ -172,13 +192,13 @@ bool Filesystem::KoreFS::writeDriveHeader()
 
     Driver::IO::NVMe::API::writeSectors(2048, 1, buffer);
     
-    Filesystem::KoreFS::writeFreeRegion(&freeRegion, 2048);
+    Drivers::Filesystem::KoreFS::writeFreeRegion(&freeRegion, 2048);
     pmm_G->freeFrame(buffer);
     vmm_G->unMapPage(bufferVirtual);
     return true;
 }
 
-bool Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64_t driveHeaderStart)
+bool Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64_t driveHeaderStart)
 {
     uint64_t offset = driveHeaderStart + 1;
     uint64_t sectorSize = Driver::IO::NVMe::API::getSectorSize();
@@ -244,7 +264,7 @@ bool Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64_t driveH
     return true;
 }
 
-std::optional<Filesystem::KoreFS::DriveHeader> Filesystem::KoreFS::readDriveheader()
+std::optional<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::KoreFS::readDriveheader()
 {
     
     uint64_t buffer = pmm_G->allocFrame();
@@ -269,11 +289,46 @@ std::optional<Filesystem::KoreFS::DriveHeader> Filesystem::KoreFS::readDrivehead
         return std::nullopt;
     }
 
-    Filesystem::KoreFS::DriveHeader header = {};
+    Drivers::Filesystem::KoreFS::DriveHeader header = {};
 
     Libc::Memory::kmemcpy((void*)&header, (void*)bufferVirtual, sizeof(header));
 
     pmm_G->freeFrame(buffer);
     vmm_G->unMapPage(bufferVirtual);
     return header;
+}
+
+bool Drivers::Filesystem::KoreFS::readFile(KString path, void* out, uint64_t size)
+{
+    return false;
+}
+
+bool Drivers::Filesystem::KoreFS::writeFile(KString path, const void* in, uint64_t size)
+{
+    return false;
+}
+
+bool Drivers::Filesystem::KoreFS::deleteFile(KString path)
+{
+    return false;
+}
+
+bool Drivers::Filesystem::KoreFS::fileExists(KString path)
+{
+    return false;
+}
+
+bool Drivers::Filesystem::KoreFS::createDirectory(KString path)
+{
+    return false;
+}
+
+bool Drivers::Filesystem::KoreFS::deleteDirectory(KString path)
+{
+    return false;
+}
+
+bool Drivers::Filesystem::KoreFS::directoryExists(KString path)
+{
+    return false;
 }

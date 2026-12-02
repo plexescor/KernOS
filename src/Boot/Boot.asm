@@ -3,6 +3,7 @@ global _start
 extern kernelMain
 
 _start:
+    cli
     mov rsp, stackTop
     and rsp, -16
 

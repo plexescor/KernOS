@@ -1,3 +1,4 @@
+#include "Filesystem/VirtualFilesystem.hpp"
 #include "Framebuffer/Framebuffer.hpp"
 #include "Libc/Memory.hpp"
 #include "TTY/TTY.hpp"
@@ -73,7 +74,7 @@ void uint64ToHex(uint64_t value, char* buffer)
 
 extern "C" void kernelMain()
 {
-    __asm__("cli");
+    // __asm__("cli");
 
     // Boot
     TTY::putString("\n", TTY::Color::WHITE);
@@ -226,7 +227,13 @@ extern "C" void kernelMain()
     // TTY::putString("[ OK ] ", TTY::Color::LIME);
     // TTY::putString("Zeroes out the first LBA of the NVMe.\n", TTY::Color::WHITE);
 
-    if (!Filesystem::KoreFS::initialise()) halt();
+    VirtualFileSystem::VirtualFileSystemManager vfs(Drivers::Filesystem::KoreFS::getVFSDriver());
+    if (!(vfs.initialise()))
+    {
+        TTY::putString("[FAIL] ", TTY::Color::RED);
+        TTY::putString("VFS with KoreFS failed to initialise!.\n", TTY::Color::WHITE);
+        halt();
+    }
     TTY::putString("[ OK ] ", TTY::Color::LIME);
     TTY::putString("Filesystem KoreFS intialised...\n", TTY::Color::WHITE);
 

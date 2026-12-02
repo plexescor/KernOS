@@ -1,9 +1,14 @@
 #pragma once
 
+#include "Filesystem/VirtualFilesystem.hpp"
+#include "Libc/String.hpp"
+
 #include <cstdint>
 #include <optional>
 
-namespace Filesystem
+using namespace Libc::String;
+
+namespace Drivers::Filesystem
 {
     namespace KoreFS
     {
@@ -53,11 +58,21 @@ namespace Filesystem
         };
 
         // constexpr char MAGIC_BYTE[8] = {'K', 'O', 'R', 'E', 'F', 'S', ' ', ' '};
+        VirtualFileSystem::VirtualFileSystemDriver* getVFSDriver();
         bool writeFreeRegion(FreeRegion* freeRegion, uint64_t driveHeaderStart);
         bool driveHeaderExists();
         void printDriveHeader();
         bool initialise();
         bool writeDriveHeader();
         std::optional<DriveHeader> readDriveheader();
+
+        // now actual io
+        bool readFile(KString path, void* out, uint64_t size);
+        bool writeFile(KString path, const void* in, uint64_t size);
+        bool deleteFile(KString path);
+        bool fileExists(KString path);
+        bool createDirectory(KString path);
+        bool deleteDirectory(KString path);
+        bool directoryExists(KString path);
     }
 }

@@ -141,8 +141,9 @@ void CPU::APIC::IOAPICSetupKeyboard(uint8_t IDTVector, uint8_t LAPICID)
     IO::Port::outb(0x64, 0x20);   // Read config byte
     IO::Port::IOWait();
     uint8_t config = IO::Port::inb(0x60);
-    config |= (1 << 0);            // Enable IRQ1
-    config &= ~(1 << 4);           // Un-disable keyboard
+    config |= (1 << 0); // Enable IRQ1
+    config |= (1 << 6); // enable scancode translation Set2→Set1
+    config &= ~(1 << 4); // Un-disable keyboard
 
     waitInput();
     IO::Port::outb(0x64, 0x60);   // Write config byte
