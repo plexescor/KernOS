@@ -297,6 +297,7 @@ std::optional<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::Kor
     vmm_G->unMapPage(bufferVirtual);
     return header;
 }
+// INFO, currently, all operations are not cached, they read from the disk each time
 
 bool Drivers::Filesystem::KoreFS::readFile(KString path, void* out, uint64_t size)
 {

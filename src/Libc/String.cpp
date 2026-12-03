@@ -1,4 +1,5 @@
 #include "Libc/String.hpp"
+#include "Kernel/Prelude.hpp"
 #include "Libc/Memory.hpp"
 
 // How does our KString work?
@@ -24,25 +25,103 @@ Libc::String::KString& Libc::String::KString::operator=(const char* other)
     return *this;
 }
 
-Libc::String::KString::KString(const char* string)
+Libc::String::KString::KString(const char* string): characterBuffer(nullptr), length(0), totalAllocatedCapacity(0)
 {
-    char* buffer = reinterpret_cast<char*>(Libc::Memory::kmalloc(1));
+    // TODO, remove dual allocation because it fragments heap
+    auto allocationResult = Libc::Memory::kmalloc(1);
+    if (!allocationResult)
+    {
+        kpanic("OOM in KString construction!");
+    }
+    char* buffer = reinterpret_cast<char*>(allocationResult.value());
     this->characterBuffer = buffer;
     uint64_t stringLength = kstrlen(string);
-    if (stringLength == 0) buffer[0] = '\0';
+    if (stringLength == 0)
+    {
+        buffer[0] = '\0';
+        this->length = 1;
+        this->totalAllocatedCapacity = 1;
+    }
     // Now allocate the amount of bytes we need
     if (stringLength != 0)
     {
         Libc::Memory::kfree((void*)(this->characterBuffer));
         this->characterBuffer = nullptr;
         uint64_t totalCapacityToAllocate = stringLength + 1;
-        char* newBuffer = reinterpret_cast<char*>(Libc::Memory::kmalloc(totalCapacityToAllocate)); // include null terminator
+        auto allocationResult2nd = Libc::Memory::kmalloc(totalCapacityToAllocate);
+        if (!allocationResult2nd)
+        {
+            kpanic("OOM in KString construction!");
+        }
+        char* newBuffer = reinterpret_cast<char*>(allocationResult2nd.value()); // include null terminator
         this->characterBuffer = newBuffer;
         this->totalAllocatedCapacity = totalCapacityToAllocate;
         this->length = stringLength + 1;
         Libc::Memory::kmemcpy64((void*)(this->characterBuffer), (void*)string, stringLength);
+        this->characterBuffer[stringLength] = '\0';
     }
 }
+Libc::String::KString::KString(const KString& other)
+{
+    auto result = Libc::Memory::kmalloc(other.getAllocatedCapacity());
+    if (!result)
+    {
+        kpanic("OOM while copying KString!");
+    }
+    char* newBuffer = reinterpret_cast<char*>(result.value());
+    this->characterBuffer = newBuffer;
+    this->length = other.getLength();
+    this->totalAllocatedCapacity = other.getAllocatedCapacity();
+    // toCString because it returns the characterBuffer anyway
+    Libc::Memory::kmemcpy64((void*)(this->characterBuffer), (void*)other.toCString(), other.getLength());
+}
+
+Libc::String::KString& Libc::String::KString::operator=(const KString& other)
+{
+    if (this == &other) return *this;
+    return *this = other.toCString();
+}
+
+Libc::String::KString Libc::String::KString::operator+(const char* other) const// KString + "const char*"
+{
+    uint64_t leftChars = this->getLength() - 1; // null terminator supplies by 'other'
+    uint64_t rightChars = other ? kstrlen(other) : 0;
+    uint64_t newTotalBytes = leftChars + rightChars + 1;
+
+    // Allocate a buffer needed for new chars
+    auto result = Libc::Memory::kmalloc(newTotalBytes);
+    if (!result)
+    {
+        kpanic("OOM during KString construction");
+    }
+    char* newBuffer = reinterpret_cast<char*>(result.value());
+
+    // copy left and right chars into the new buffer seperately (spelling is wrong ig)
+    Libc::Memory::kmemcpy64((void*)newBuffer, (void*)(this->characterBuffer), leftChars);
+    if (rightChars > 0)
+    {
+        Libc::Memory::kmemcpy64((void*)(newBuffer + leftChars), (void*)(other), rightChars);
+    }
+    newBuffer[leftChars + rightChars] = '\0';
+    // Now construct and return a KString object
+    KString string = "";
+    Libc::Memory::kfree(string.characterBuffer);
+    string.characterBuffer = newBuffer;
+    string.length = newTotalBytes;
+    string.totalAllocatedCapacity = newTotalBytes;
+    return string;
+}
+
+Libc::String::KString Libc::String::KString::operator+(const KString& other) const // KString + KString
+{
+    return *this + other.toCString();
+}
+
+Libc::String::KString Libc::String::operator+(const char* lhs, const KString& rhs) // "const char*" + KString
+{
+    return KString(lhs) + rhs;
+}
+
 
 Libc::String::KString::~KString()
 {
@@ -59,10 +138,14 @@ uint64_t Libc::String::KString::getLength() const
 // Will only be valid for as long as the KString object lives
 char* Libc::String::KString::toCString() const
 {
-    return characterBuffer;
+    return this->characterBuffer;
 }
 
-// TODO, maybe overload "="?
+uint64_t Libc::String::KString::getAllocatedCapacity() const
+{
+    return this->totalAllocatedCapacity;
+}
+
 
 // Null terminator will be accounted by the caller (make sure to pass +1 also)
 bool Libc::String::KString::increaseCapacity(uint64_t requiredCapacity)
@@ -72,7 +155,12 @@ bool Libc::String::KString::increaseCapacity(uint64_t requiredCapacity)
     {
         currentCapacity = (currentCapacity * 3) / 2 + 1; // just to be safe
     }
-    char* newBuffer = reinterpret_cast<char*>(Libc::Memory::kmalloc(currentCapacity));
+    auto allocationResult = Libc::Memory::kmalloc(currentCapacity);
+    if (!allocationResult)
+    {
+        kpanic("OOM in KString construction!");
+    }
+    char* newBuffer = reinterpret_cast<char*>(allocationResult.value());
     if (!newBuffer) return false;
     this->totalAllocatedCapacity = currentCapacity;
     Libc::Memory::kmemcpy64((void*)newBuffer, (void*)(this->characterBuffer), this->length);

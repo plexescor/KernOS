@@ -3,6 +3,7 @@
 #include <cstddef>
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
+#include "Libc/Result.hpp"
 
 void* operator new(unsigned long size);
 void* operator new[](unsigned long size);
@@ -27,7 +28,7 @@ namespace Libc
         void kmemset(void* address, uint8_t value, size_t size);
         bool kgrowHeap(uint64_t size, Libc::Memory::BlockHeader* lastBlock);
         bool kmallocInit(uint64_t heapStart, uint64_t heapSize);
-        void* kmalloc(uint64_t size);
+        Result<void*> kmalloc(uint64_t size);
         void kmemcpy(void* destination,const void* source, size_t size);
         void kmemcpy64(void* destination,const void* source, size_t size);
         void kmemmove(void* destination,const void* source, size_t size);

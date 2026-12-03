@@ -1,4 +1,6 @@
 #include "Libc/Memory.hpp"
+#include "Libc/Result.hpp"
+
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
 
@@ -10,7 +12,8 @@
 
 void* operator new(uint64_t size)
 {
-    return Libc::Memory::kmalloc(size);
+    auto result = Libc::Memory::kmalloc(size);
+    return result.value(); 
 }
 
 void operator delete(void* ptr)
@@ -19,7 +22,8 @@ void operator delete(void* ptr)
 }
 void* operator new[](uint64_t size)
 {
-    return Libc::Memory::kmalloc(size);
+    auto result = Libc::Memory::kmalloc(size);
+    return result.value(); 
 }
 
 void operator delete[](void* ptr)
@@ -99,7 +103,7 @@ bool Libc::Memory::kmallocInit(uint64_t heapStart, uint64_t heapSize)
     return true;
 }
 
-void* Libc::Memory::kmalloc(uint64_t size)
+Result<void*> Libc::Memory::kmalloc(uint64_t size)
 {
     size = (size + 7) & ~7ULL;
     Libc::Memory::BlockHeader* currentBlock = headBlock;
@@ -141,7 +145,7 @@ void* Libc::Memory::kmalloc(uint64_t size)
         goto retry;
     }
     // OOM
-    return nullptr;
+    return Error::OUT_OF_MEMORY;
 }
 
 void Libc::Memory::kfree(void* address)

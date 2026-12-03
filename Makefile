@@ -11,7 +11,7 @@ CXXFLAGS := \
 	-fno-exceptions -fno-rtti \
 	-m64 -mno-80387 -mno-mmx -mno-sse -mno-sse2 -mno-red-zone -mcmodel=kernel \
 	-std=c++23 -Wall -Wextra -O2 \
-	-Iinclude -Ilimine -Iinclude_Drivers
+	-Iinclude -Ilimine -Iinclude_Drivers -include include/Kernel/Prelude.hpp
 
 ASFLAGS := -f elf64
 

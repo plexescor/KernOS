@@ -248,12 +248,23 @@ extern "C" void kernelMain()
     TTY::putString("[BOOT] ", TTY::Color::CYAN);
     TTY::putString("Welcome to KernOS! Try typing...\n", TTY::Color::WHITE);
 
-    Libc::String::KString string = "PlexescorTheGOAT\n";
-    string = "67\n";
-    if (string == "67\n")
+    Libc::String::KString a = "Plexescor";
+    Libc::String::KString b = "TheGOAT";
+
+    // 1. Tests KString + KString, KString + const char*, and const char* + KString
+    Libc::String::KString combined = "[TEST] " + a + b + "\n";
+
+    if (combined == "[TEST] PlexescorTheGOAT\n")
     {
-        TTY::putString("[TEST] ", TTY::Color::CYAN);
-        TTY::putString(string.toCString(), TTY::Color::WHITE);
+        TTY::putString(combined.toCString(), TTY::Color::CYAN);
+    }
+
+    // 2. Tests assignment (=) growing capacity past the initial buffer size
+    a = "67 {em-dash} this string is longer than Plexescor to test increaseCapacity()\n";
+
+    if (a == "67 {em-dash} this string is longer than Plexescor to test increaseCapacity()\n")
+    {
+        TTY::putString(a.toCString(), TTY::Color::WHITE);
     }
     
     while (true)

@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <cstddef>
 
+#include "Kernel/Prelude.hpp"
+
 extern char _binary_Fonts_Font_psf_start[];
 extern char _binary_Fonts_Font_psf_end[];
 extern char _binary_Fonts_Font_psf_size[];
@@ -20,7 +22,12 @@ void TTY::init()
     struct limine_framebuffer* fb = Framebuffer::getFramebuffer(0);
 	uint64_t pitch = Framebuffer::getFramebufferPitch(fb);
     backBufferSize = pitch * fb->height;
-    backBuffer = reinterpret_cast<uint8_t*>(Libc::Memory::kmalloc(backBufferSize)); 
+    auto allocationResult = Libc::Memory::kmalloc(backBufferSize);
+    if (!allocationResult)
+    {
+        kpanic("OOM while allocating frame buffer!");
+    }
+    backBuffer = reinterpret_cast<uint8_t*>(allocationResult.value()); 
     Libc::Memory::kmemset(backBuffer, 0, backBufferSize);
     Libc::Memory::kmemcpy64(backBuffer, fb->address, backBufferSize);
 }
