@@ -1,17 +1,18 @@
 # Toolchain
-CXX	 := g++
-AS	  := nasm
-LD	  := ld
+CXX     := g++
+AS      := nasm
+LD      := ld
 OBJCOPY := objcopy
 
-# Flags
+# Flags (-MMD -MP auto-generates .d files so editing any .hpp triggers recompilation)
 CXXFLAGS := \
 	-ffreestanding -fno-stack-protector -fno-stack-check \
 	-fno-lto -fno-PIC -fno-PIE \
 	-fno-exceptions -fno-rtti \
 	-m64 -mno-80387 -mno-mmx -mno-sse -mno-sse2 -mno-red-zone -mcmodel=kernel \
 	-std=c++23 -Wall -Wextra -O2 \
-	-Iinclude -Ilimine -Iinclude_Drivers -include include/Kernel/Prelude.hpp
+	-Iinclude -Ilimine -Iinclude_Drivers -include include/Kernel/Prelude.hpp \
+	-MMD -MP
 
 ASFLAGS := -f elf64
 
@@ -21,53 +22,22 @@ LDFLAGS := \
 	-no-pie \
 	-T linker.ld
 
-# Sources & objects
-SRCS_CXX := src/Kernel/Kernel.cpp \
-			 src/Framebuffer/Framebuffer.cpp \
-			 src/TTY/TTY.cpp \
-			 src/GDT/GDT.cpp \
-			 src/IDT/IDT.cpp \
-			 src/IO/PortIO.cpp \
-			 src/IO/Keyboard.cpp \
-			 src/IO/PCI.cpp \
-			 src/CPU/APIC.cpp \
-			 src/CPU/MSR.cpp \
-			 src/CPU/ACPI.cpp \
-			 src/Memory/PhysicalMemoryManager.cpp \
-			 src/Memory/VirtualMemoryManager.cpp \
-			 src/Libc/Memory.cpp \
-			 src/Libc/String.cpp \
-			 src/Filesystem/VirtualFilesystem.cpp \
-			 src/Commander/Commander.cpp \
-			 drivers/IO/NVMe.cpp \
-			 drivers/Filesystem/KoreFS.cpp
-SRCS_ASM := src/Boot/Boot.asm \
-			 src/GDT/GDT.asm \
-			 src/IDT/IDT.asm
+# Auto-discover all .cpp and .asm files recursively
+SRCS_CXX_SRC     := $(shell find src -name '*.cpp')
+SRCS_CXX_DRIVERS := $(shell find drivers -name '*.cpp')
+SRCS_ASM_SRC     := $(shell find src -name '*.asm')
+SRCS_ASM_DRIVERS := $(shell find drivers -name '*.asm')
 
-OBJS := build/Kernel/Kernel.o \
-		build/Framebuffer/Framebuffer.o \
-		build/TTY/TTY.o \
-		build/Boot/Boot.asm.o \
-		build/GDT/GDT.o \
-		build/GDT/GDT.asm.o \
-		build/IDT/IDT.o \
-		build/IDT/IDT.asm.o \
-		build/IO/PortIO.o \
-		build/IO/Keyboard.o \
-		build/IO/PCI.o \
-		build/CPU/APIC.o \
-		build/CPU/MSR.o \
-		build/CPU/ACPI.o \
-		build/Memory/PhysicalMemoryManager.o \
-		build/Memory/VirtualMemoryManager.o \
-		build/Libc/Memory.o \
-		build/Libc/String.o \
-		build/Filesystem/VirtualFilesystem.o \
-		build/Commander/Commander.o \
-		Fonts/Font.o \
-		build/drivers/IO/NVMe.o \
-		build/drivers/Filesystem/KoreFS.o
+# Map sources -> build/*.o
+OBJS := \
+	$(patsubst src/%.cpp,build/%.o,$(SRCS_CXX_SRC)) \
+	$(patsubst drivers/%.cpp,build/drivers/%.o,$(SRCS_CXX_DRIVERS)) \
+	$(patsubst src/%.asm,build/%.asm.o,$(SRCS_ASM_SRC)) \
+	$(patsubst drivers/%.asm,build/drivers/%.asm.o,$(SRCS_ASM_DRIVERS)) \
+	Fonts/Font.o
+
+# Generated header dependency files
+DEPS := $(OBJS:.o=.d)
 
 # Targets
 .PHONY: all iso run clean
@@ -75,48 +45,45 @@ OBJS := build/Kernel/Kernel.o \
 all: build/Kernel.elf
 
 # Link
-build/Kernel.elf: $(OBJS) linker.ld | build
+build/Kernel.elf: $(OBJS) linker.ld
 	$(LD) $(LDFLAGS) $(OBJS) -o $@
 
-# Compile C++
-build/%.o: src/%.cpp | build
+# Compile C++ (src/ and drivers/)
+build/%.o: src/%.cpp
 	mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/drivers/%.o: drivers/%.cpp | build
+build/drivers/%.o: drivers/%.cpp
 	mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+# Assemble NASM (src/ and drivers/)
+build/%.asm.o: src/%.asm
+	mkdir -p $(dir $@)
+	$(AS) $(ASFLAGS) $< -o $@
+
+build/drivers/%.asm.o: drivers/%.asm
+	mkdir -p $(dir $@)
+	$(AS) $(ASFLAGS) $< -o $@
 
 # Embed PSF font
 Fonts/Font.o: Fonts/Font.psf
 	$(OBJCOPY) -I binary -O elf64-x86-64 -B i386:x86-64 $< $@
 
-# Assemble
-build/Boot/Boot.asm.o: src/Boot/Boot.asm | build
-	$(AS) $(ASFLAGS) $< -o $@
-
-# Assemble
-build/GDT/GDT.asm.o: src/GDT/GDT.asm | build
-	$(AS) $(ASFLAGS) $< -o $@
-
-# Assemble
-build/IDT/IDT.asm.o: src/IDT/IDT.asm | build
-	$(AS) $(ASFLAGS) $< -o $@
-
-build:
-	mkdir -p $(dir $(OBJS))
+# Include auto-generated header dependencies
+-include $(DEPS)
 
 # ISO
 iso: build/Kernel.elf
 	mkdir -p isoRoot/boot/limine
 	mkdir -p isoRoot/EFI/BOOT
-	cp build/Kernel.elf			 isoRoot/boot/Kernel.elf
-	cp limine.conf				  isoRoot/boot/limine/limine.conf
-	cp limine/limine-bios.sys	   isoRoot/boot/limine/
-	cp limine/limine-bios-cd.bin	isoRoot/boot/limine/
-	cp limine/limine-uefi-cd.bin	isoRoot/boot/limine/
-	cp limine/BOOTX64.EFI		   isoRoot/EFI/BOOT/BOOTX64.EFI
-	cp limine/BOOTIA32.EFI		  isoRoot/EFI/BOOT/BOOTIA32.EFI
+	cp build/Kernel.elf             isoRoot/boot/Kernel.elf
+	cp limine.conf                  isoRoot/boot/limine/limine.conf
+	cp limine/limine-bios.sys       isoRoot/boot/limine/
+	cp limine/limine-bios-cd.bin    isoRoot/boot/limine/
+	cp limine/limine-uefi-cd.bin    isoRoot/boot/limine/
+	cp limine/BOOTX64.EFI           isoRoot/EFI/BOOT/BOOTX64.EFI
+	cp limine/BOOTIA32.EFI          isoRoot/EFI/BOOT/BOOTIA32.EFI
 	xorriso -as mkisofs \
 		-b boot/limine/limine-bios-cd.bin \
 		-no-emul-boot -boot-load-size 4 -boot-info-table \
@@ -141,4 +108,4 @@ run: iso
 		-display gtk,grab-on-hover=on
 
 clean:
-	rm -rf build isoRoot KernOS.iso
+	rm -rf build isoRoot KernOS.iso Fonts/Font.o
