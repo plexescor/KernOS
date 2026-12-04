@@ -180,6 +180,10 @@ uint64_t KString::getAllocatedCapacity() const
     return this->totalAllocatedCapacity;
 }
 
+bool KString::isEmpty() const
+{
+    return this->length == 0;
+}
 
 // Null terminator will be accounted by the caller (make sure to pass +1 also)
 bool KString::increaseCapacity(uint64_t requiredCapacity)

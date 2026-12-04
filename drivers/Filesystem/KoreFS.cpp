@@ -1,5 +1,6 @@
 #include "Drivers/Filesystem/KoreFS.hpp"
 #include "Filesystem/VirtualFilesystem.hpp"
+#include "Type/KVector.hpp"
 #include "Type/Result.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
 #include "TTY/TTY.hpp"
@@ -273,7 +274,6 @@ bool Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64
     return false;
 }
 
-// TODO change to Result<T>
 Result<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::KoreFS::readDriveheader()
 {
     
@@ -314,6 +314,29 @@ Result<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::KoreFS::re
     return header;
 }
 // INFO, currently, all operations are not cached, they read from the disk each time
+
+// TODO, add functions overloads for delimeter variants (such as KString, const char*)
+// single char delim is fine for now
+KVector<KString> Drivers::Filesystem::KoreFS::splitPath(KString path, char delimeter) 
+{
+    KVector<KString> entries;
+    KString wordBuffer = "";
+    for (uint64_t i = 0; i < path.getLength(); i++)
+    {
+        if (path[i] == delimeter)
+        {
+            entries.push(wordBuffer);
+            wordBuffer = "";
+        }
+        else 
+        {
+            wordBuffer = wordBuffer + path[i];
+        }
+    }
+    if (!wordBuffer.isEmpty())
+        entries.push(wordBuffer);
+    return entries;
+}
 
 bool Drivers::Filesystem::KoreFS::readFile(KString path, void* out, uint64_t size)
 {

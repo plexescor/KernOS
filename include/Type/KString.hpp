@@ -19,6 +19,7 @@ class KString
         uint64_t getLength() const;
         uint64_t getAllocatedCapacity() const;
         Result<char> at(uint64_t index) const;
+        bool isEmpty() const;
         char* toCString() const;
     private:
         bool increaseCapacity(uint64_t requiredCapacity);

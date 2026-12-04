@@ -3,10 +3,10 @@
 #include "Filesystem/VirtualFilesystem.hpp"
 #include "Type/KString.hpp"
 #include "Type/Result.hpp"
+#include "Type/KVector.hpp"
 
 #include <cstdint>
 #include <optional>
-
 
 namespace Drivers::Filesystem
 {
@@ -67,6 +67,7 @@ namespace Drivers::Filesystem
         Result<DriveHeader> readDriveheader();
 
         // now actual io
+        KVector<KString> splitPath(KString path, char delimeter); // single char delim is fine for now
         bool readFile(KString path, void* out, uint64_t size);
         bool writeFile(KString path, const void* in, uint64_t size);
         bool deleteFile(KString path);
