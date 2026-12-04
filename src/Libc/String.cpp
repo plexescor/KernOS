@@ -170,6 +170,13 @@ bool Libc::String::KString::increaseCapacity(uint64_t requiredCapacity)
     return true;
 }
 
+Libc::String::KString Libc::String::KString::operator+(char other) const // KString + "char"
+{
+    char text[] = {other, '\0'};
+    const char* p = text;
+    return *this + p;
+}
+
 int64_t Libc::String::kstrcmp(const char* str1, const char* str2)
 {
     while (*str1 != '\0' && *str1 == *str2)

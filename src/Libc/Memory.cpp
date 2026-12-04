@@ -4,6 +4,8 @@
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
 
+#include "Kernel/Prelude.hpp"
+
 #include <cstdint>
 #include <cstddef>
 
@@ -13,6 +15,7 @@
 void* operator new(uint64_t size)
 {
     auto result = Libc::Memory::kmalloc(size);
+    if (!result) kpanic("OOM while allocating memory (new)");
     return result.value(); 
 }
 
@@ -23,6 +26,7 @@ void operator delete(void* ptr)
 void* operator new[](uint64_t size)
 {
     auto result = Libc::Memory::kmalloc(size);
+    if (!result) kpanic("OOM while allocating memory (new[])");
     return result.value(); 
 }
 
@@ -91,7 +95,6 @@ bool Libc::Memory::kgrowHeap(uint64_t size, Libc::Memory::BlockHeader* lastBlock
     return true;
 }
 
-// P stands for parameter variant
 bool Libc::Memory::kmallocInit(uint64_t heapStart, uint64_t heapSize)
 {
     if (!vmm_G || !pmm_G) return false;

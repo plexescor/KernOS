@@ -16,6 +16,44 @@
 #include "Drivers/IO/NVMe.hpp"
 #include "Drivers/Filesystem/KoreFS.hpp"
 
+using ConstructorFunc = void (*)();
+
+extern "C" ConstructorFunc __init_array_start[];
+extern "C" ConstructorFunc __init_array_end[];
+
+void callGlobalConstructors() 
+{
+    for (ConstructorFunc* func = __init_array_start; func < __init_array_end; ++func) 
+    {
+        if (*func != nullptr) 
+        {
+            (*func)();
+        }
+    }
+}
+
+extern "C" 
+{
+    void* __dso_handle = nullptr;
+
+    int __cxa_atexit(void (*destructor)(void*), void* arg, void* dso) 
+    { 
+        (void)destructor; (void)arg; (void)dso;
+        // Kernels don't exit, so we can safely ignore destructor registration
+        return 0;
+    }
+
+    int __cxa_guard_acquire(uint64_t* guard) 
+    {
+        return !(*reinterpret_cast<char*>(guard));
+    }
+
+    void __cxa_guard_release(uint64_t* guard) 
+    {
+        *reinterpret_cast<char*>(guard) = 1;
+    }
+}
+
 PhysicalMemoryManager* pmm_G = nullptr;
 VirtualMemoryManager* vmm_G = nullptr;
 
@@ -248,24 +286,7 @@ extern "C" void kernelMain()
     TTY::putString("[BOOT] ", TTY::Color::CYAN);
     TTY::putString("Welcome to KernOS! Try typing...\n", TTY::Color::WHITE);
 
-    Libc::String::KString a = "Plexescor";
-    Libc::String::KString b = "TheGOAT";
-
-    // 1. Tests KString + KString, KString + const char*, and const char* + KString
-    Libc::String::KString combined = "[TEST] " + a + b + "\n";
-
-    if (combined == "[TEST] PlexescorTheGOAT\n")
-    {
-        TTY::putString(combined.toCString(), TTY::Color::CYAN);
-    }
-
-    // 2. Tests assignment (=) growing capacity past the initial buffer size
-    a = "67 {em-dash} this string is longer than Plexescor to test increaseCapacity()\n";
-
-    if (a == "67 {em-dash} this string is longer than Plexescor to test increaseCapacity()\n")
-    {
-        TTY::putString(a.toCString(), TTY::Color::WHITE);
-    }
+    callGlobalConstructors(); // may need to mess with initialisation order
     
     while (true)
     {

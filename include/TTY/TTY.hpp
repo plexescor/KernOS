@@ -2,6 +2,9 @@
 #include <cstdint>
 #include <cstddef>
 
+#include "Libc/String.hpp"
+using namespace Libc::String;
+
 namespace TTY
 {
     enum class Color : uint32_t
@@ -33,6 +36,8 @@ namespace TTY
     };
     void init();
     void putChar(uint16_t c, size_t cX, size_t cY, Color foregroundColor, Color backgroundColor);
+    void putString(const KString& str, Color foregroundColor, Color backgroundColor);
+    void putString(const KString& str, Color foregroundColor);
     void putString(const char* str, Color foregroundColor, Color backgroundColor);
     void putString(const char* str, Color foregroundColor);
     void scrollLine(uint64_t pixels, TTY::Color backgroundColor);

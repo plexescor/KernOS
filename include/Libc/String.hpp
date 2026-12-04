@@ -12,6 +12,7 @@ namespace Libc::String
             bool operator==(const char* other) const;
             Libc::String::KString& operator=(const char* other);
             Libc::String::KString& operator=(const KString& other);
+            Libc::String::KString operator+(char other) const; // KString + "char"
             Libc::String::KString operator+(const char* other) const; // KString + "const char*"
             Libc::String::KString operator+(const KString& other) const; // KString + KString
             KString(const char* string);

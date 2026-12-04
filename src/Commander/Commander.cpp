@@ -19,8 +19,9 @@ static volatile limine_bootloader_info_request bootloader_info_request =
     .response = nullptr
 };
 
-static char wordBuffer[128] = {'\0'};
-static int bufferIndex = 0;
+using namespace Libc::String;
+
+static KString wordBuffer = "";
 
 extern PhysicalMemoryManager* pmm_G;
 extern const char* uint64ToString(uint64_t value, char* bufferOut, int bufferSize);
@@ -33,26 +34,17 @@ void Commander::handleCommander()
 
     if (current == '\n')
     {
-        wordBuffer[bufferIndex] = '\0';
-        // TTY::putString(wordBuffer, TTY::Color::WHITE);
         TTY::putString("\n", TTY::Color::WHITE);
 
-        // TODO execute command
         executeCommand(wordBuffer);
-        bufferIndex = 0;
-        wordBuffer[0] = '\0';
+        wordBuffer = "";
         return;
     }
-
     // TODO add backspace support
 
-    if (bufferIndex < 127)
-    {
-        wordBuffer[bufferIndex++] = current;
-        wordBuffer[bufferIndex] = '\0';
-        char echo[2] = { current, '\0' };
-        TTY::putString(echo, TTY::Color::SILVER, TTY::Color::BLACK);
-    }
+    wordBuffer = wordBuffer + current;
+    char echo[2] = { current, '\0' };
+    TTY::putString(echo, TTY::Color::SILVER, TTY::Color::BLACK);
 }
 
 static void getCPUBrand(char out[49])
@@ -72,21 +64,21 @@ static void getCPUBrand(char out[49])
     out[48] = '\0';
 }
 
-bool Commander::executeCommand(const char* command)
+bool Commander::executeCommand(const KString& command)
 {
-    if (Libc::String::kstrcmp(command, "test") == 0)
+    if (command == "test")
     {
         // TTY::putString("[COMMANDER] ", TTY::Color::CYAN);
         TTY::putString("Command 'test' tested successfully\n", TTY::Color::WHITE);
         return true;
     }
-    if (Libc::String::kstrcmp(command, "fetch") == 0)
+    if (command == "fetch")
     {
         printFetch();
         return true;
     }
 
-    if (Libc::String::kstrcmp(command, "mem") == 0)
+    if (command == "mem")
     {
         printMemory();
         return true;
