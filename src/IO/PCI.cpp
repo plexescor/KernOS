@@ -3,7 +3,7 @@
 #include "TTY/TTY.hpp"
 
 #include <cstdint>
-extern void uint64ToHex(uint64_t value, char* buffer);
+extern KString uint64ToHex(uint64_t value);
 
 static uint64_t PCIeConfigBase = 0;
 static uint64_t startBus = 0;

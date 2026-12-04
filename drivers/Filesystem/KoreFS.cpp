@@ -1,5 +1,6 @@
 #include "Drivers/Filesystem/KoreFS.hpp"
 #include "Filesystem/VirtualFilesystem.hpp"
+#include "Libc/Result.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
 #include "TTY/TTY.hpp"
 #include "Memory/PhysicalMemoryManager.hpp"
@@ -21,8 +22,8 @@ using namespace Libc::String;
 
 extern PhysicalMemoryManager* pmm_G;
 extern VirtualMemoryManager* vmm_G;
-extern void uint64ToHex(uint64_t value, char* buffer);
-extern const char* uint64ToString(uint64_t value, char* bufferOut, int bufferSize);
+extern KString uint64ToHex(uint64_t value);
+extern KString uint64ToString(uint64_t value);
 
 VirtualFileSystem::VirtualFileSystemDriver KoreFSDriver = 
 {
@@ -74,46 +75,44 @@ void Drivers::Filesystem::KoreFS::printDriveHeader()
     Libc::Memory::kmemcpy(magicStr, header->magic, 8);
     magicStr[8] = '\0';
 
-    char numBuf[24];
-
     ::TTY::putString("[KOREFS] Magic:      \"", ::TTY::Color::WHITE);
     ::TTY::putString(magicStr, ::TTY::Color::GREEN);
     ::TTY::putString("\"\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] SectorSize: ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->sectorSize, numBuf, sizeof(numBuf)), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header->sectorSize), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] DriveSize:  ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->driveSize, numBuf, sizeof(numBuf)), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header->driveSize), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] UsedSpace:  ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->usedSpace, numBuf, sizeof(numBuf)), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header->usedSpace), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] FreeSpace:  ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->freeSpace, numBuf, sizeof(numBuf)), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header->freeSpace), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] RootFolderHeaderSector: ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->rootFolderHeaderSector, numBuf, sizeof(numBuf)), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header->rootFolderHeaderSector), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] FreeRegionCount:        ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->freeRegionCount, numBuf, sizeof(numBuf)), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header->freeRegionCount), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] MaxEntries:             ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->maxEntries, numBuf, sizeof(numBuf)), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header->maxEntries), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] ReservedRegionsBytes:   ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->reservedRegionsBytes, numBuf, sizeof(numBuf)), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header->reservedRegionsBytes), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] ReservedRegionSpan:     ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->reservedRegionSpan, numBuf, sizeof(numBuf)), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header->reservedRegionSpan), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
 }
@@ -177,23 +176,30 @@ bool Drivers::Filesystem::KoreFS::writeDriveHeader()
         // Free region starts just after this struct
     };
 
-    uint64_t buffer = pmm_G->allocFrame();
-    if (!buffer)
+    Result<uint64_t> buffer = pmm_G->allocFrame();
+    if (!buffer && buffer.error() == Error::OUT_OF_MEMORY)
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame! OOM?\n", TTY::Color::WHITE);
+        ::TTY::putString("Could not allocate a free frame due to OOM!\n", TTY::Color::WHITE);
         return false;
     }
-    uint64_t bufferVirtual = vmm_G->physicalToVirtual(buffer);
-    vmm_G->mapPage(bufferVirtual, buffer, PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
+    else if (!buffer)
+    {
+        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
+        ::TTY::putString("Could not allocate a free frame due to unknown error!\n", TTY::Color::WHITE);
+        return false;
+    }
+
+    uint64_t bufferVirtual = vmm_G->physicalToVirtual(buffer.value());
+    vmm_G->mapPage(bufferVirtual, buffer.value(), PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
     Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
 
     Libc::Memory::kmemcpy((void*)bufferVirtual, (void*)&header, sizeof(header));
 
-    Driver::IO::NVMe::API::writeSectors(2048, 1, buffer);
+    Driver::IO::NVMe::API::writeSectors(2048, 1, buffer.value());
     
     Drivers::Filesystem::KoreFS::writeFreeRegion(&freeRegion, 2048);
-    pmm_G->freeFrame(buffer);
+    pmm_G->freeFrame(buffer.value());
     vmm_G->unMapPage(bufferVirtual);
     return true;
 }
@@ -213,24 +219,31 @@ bool Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64
     }
 
 
-    uint64_t buffer = pmm_G->allocFrame();
-    if (!buffer)
+    Result<uint64_t> buffer = pmm_G->allocFrame();
+    if (!buffer && buffer.error() == Error::OUT_OF_MEMORY)
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame! OOM?\n", TTY::Color::WHITE);
+        ::TTY::putString("Could not allocate a free frame due to OOM!\n", TTY::Color::WHITE);
         return false;
     }
-    uint64_t bufferVirtual = vmm_G->physicalToVirtual(buffer);
-    vmm_G->mapPage(bufferVirtual, buffer, PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
+    else if (!buffer)
+    {
+        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
+        ::TTY::putString("Could not allocate a free frame due to unknown error!\n", TTY::Color::WHITE);
+        return false;
+    }
+    
+    uint64_t bufferVirtual = vmm_G->physicalToVirtual(buffer.value());
+    vmm_G->mapPage(bufferVirtual, buffer.value(), PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
 
     for (uint64_t currentSector = 0; currentSector < driveHeader.value().reservedRegionSpan; currentSector++)
     {
         Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
-        if (!Driver::IO::NVMe::API::readSectors(offset + currentSector, 1, buffer))
+        if (!Driver::IO::NVMe::API::readSectors(offset + currentSector, 1, buffer.value()))
         {
             ::TTY::putString("[FAIL] ", TTY::Color::RED);
             ::TTY::putString("Unknown error while reading sectors from disk!\n", TTY::Color::WHITE);
-            pmm_G->freeFrame(buffer);
+            pmm_G->freeFrame(buffer.value());
             vmm_G->unMapPage(bufferVirtual);
             return false;
         }
@@ -243,15 +256,15 @@ bool Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64
             {
                 regions[i] = *freeRegion;
 
-                if (!Driver::IO::NVMe::API::writeSectors(offset + currentSector, 1, buffer))
+                if (!Driver::IO::NVMe::API::writeSectors(offset + currentSector, 1, buffer.value()))
                 {
                     ::TTY::putString("[FAIL] ", TTY::Color::RED);
                     ::TTY::putString("Unknown error while writing sectors to disk!\n", TTY::Color::WHITE);
-                    pmm_G->freeFrame(buffer);
+                    pmm_G->freeFrame(buffer.value());
                     vmm_G->unMapPage(bufferVirtual);
                     return false;
                 }
-                pmm_G->freeFrame(buffer);
+                pmm_G->freeFrame(buffer.value());
                 vmm_G->unMapPage(bufferVirtual);
                 return true;
             }
@@ -259,32 +272,39 @@ bool Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64
     }
 
     ::TTY::putString("[FAIL] FreeRegion table full!\n", TTY::Color::RED);
-    pmm_G->freeFrame(buffer);
+    pmm_G->freeFrame(buffer.value());
     vmm_G->unMapPage(bufferVirtual);
-    return true;
+    return false;
 }
 
+// TODO change to Result<T>
 std::optional<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::KoreFS::readDriveheader()
 {
     
-    uint64_t buffer = pmm_G->allocFrame();
-    
-    if (!buffer)
+    Result<uint64_t> buffer = pmm_G->allocFrame();
+    if (!buffer && buffer.error() == Error::OUT_OF_MEMORY)
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame! OOM?\n", TTY::Color::WHITE);
+        ::TTY::putString("Could not allocate a free frame due to OOM!\n", TTY::Color::WHITE);
         return std::nullopt;
     }
-    uint64_t bufferVirtual = vmm_G->physicalToVirtual(buffer);
-    vmm_G->mapPage(bufferVirtual, buffer, PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
+    else if (!buffer)
+    {
+        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
+        ::TTY::putString("Could not allocate a free frame due to unknown error!\n", TTY::Color::WHITE);
+        return std::nullopt;
+    }
+
+    uint64_t bufferVirtual = vmm_G->physicalToVirtual(buffer.value());
+    vmm_G->mapPage(bufferVirtual, buffer.value(), PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
     Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
 
     // Now read the sectors from the drive
-    if (!Driver::IO::NVMe::API::readSectors(2048, 1, buffer))
+    if (!Driver::IO::NVMe::API::readSectors(2048, 1, buffer.value()))
     {
         ::TTY::putString("[FAIL] ", TTY::Color::RED);
         ::TTY::putString("Unknown error while reading sectors from disk!\n", TTY::Color::WHITE);
-        pmm_G->freeFrame(buffer);
+        pmm_G->freeFrame(buffer.value());
         vmm_G->unMapPage(bufferVirtual);
         return std::nullopt;
     }
@@ -293,7 +313,7 @@ std::optional<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::Kor
 
     Libc::Memory::kmemcpy((void*)&header, (void*)bufferVirtual, sizeof(header));
 
-    pmm_G->freeFrame(buffer);
+    pmm_G->freeFrame(buffer.value());
     vmm_G->unMapPage(bufferVirtual);
     return header;
 }

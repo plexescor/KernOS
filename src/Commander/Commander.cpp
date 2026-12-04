@@ -24,7 +24,7 @@ using namespace Libc::String;
 static KString wordBuffer = "";
 
 extern PhysicalMemoryManager* pmm_G;
-extern const char* uint64ToString(uint64_t value, char* bufferOut, int bufferSize);
+extern KString uint64ToString(uint64_t value);
 
 void Commander::handleCommander()
 {
@@ -99,8 +99,6 @@ void Commander::printFetch()
 
     char usedBuf[21];
     char totalBuf[21];
-    const char* usedStr  = uint64ToString(usedMB, usedBuf, 21);
-    const char* totalStr = uint64ToString(totalMB, totalBuf, 21);
 
     TTY::putString("\n", TTY::Color::WHITE);
 
@@ -116,9 +114,9 @@ void Commander::printFetch()
 
     TTY::putString("  | . \\  __/ |  | | | || |_| |___) |  ", TTY::Color::CYAN);
     TTY::putString("Memory: ", TTY::Color::YELLOW);
-    TTY::putString(usedStr, TTY::Color::WHITE);
+    TTY::putString(uint64ToString(usedMB), TTY::Color::WHITE);
     TTY::putString(" MiB / ", TTY::Color::WHITE);
-    TTY::putString(totalStr, TTY::Color::WHITE);
+    TTY::putString(uint64ToString(totalMB), TTY::Color::WHITE);
     TTY::putString(" MiB\n", TTY::Color::WHITE);
 
     TTY::putString("  |_|\\_\\___|_|  |_| |_| \\___/|____/   ", TTY::Color::CYAN);
@@ -151,26 +149,24 @@ void Commander::printMemory()
 {
     if (!pmm_G) return;
 
-    char buf[21];
-
     // Used
     TTY::putString("Used:  ", TTY::Color::CYAN);
-    TTY::putString(uint64ToString(pmm_G->usedPages, buf, 21), TTY::Color::WHITE);
+    TTY::putString(uint64ToString(pmm_G->usedPages), TTY::Color::WHITE);
     TTY::putString(" pages (", TTY::Color::SILVER);
-    TTY::putString(uint64ToString(pmm_G->usedPages / 256, buf, 21), TTY::Color::YELLOW);
+    TTY::putString(uint64ToString(pmm_G->usedPages / 256), TTY::Color::YELLOW);
     TTY::putString(" MiB)\n", TTY::Color::SILVER);
 
     // Free
     TTY::putString("Free:  ", TTY::Color::CYAN);
-    TTY::putString(uint64ToString(pmm_G->freePages, buf, 21), TTY::Color::WHITE);
+    TTY::putString(uint64ToString(pmm_G->freePages), TTY::Color::WHITE);
     TTY::putString(" pages (", TTY::Color::SILVER);
-    TTY::putString(uint64ToString(pmm_G->freePages / 256, buf, 21), TTY::Color::YELLOW);
+    TTY::putString(uint64ToString(pmm_G->freePages / 256), TTY::Color::YELLOW);
     TTY::putString(" MiB)\n", TTY::Color::SILVER);
 
     // Total
     TTY::putString("Total: ", TTY::Color::CYAN);
-    TTY::putString(uint64ToString(pmm_G->totalPages, buf, 21), TTY::Color::WHITE);
+    TTY::putString(uint64ToString(pmm_G->totalPages), TTY::Color::WHITE);
     TTY::putString(" pages (", TTY::Color::SILVER);
-    TTY::putString(uint64ToString(pmm_G->totalPages / 256, buf, 21), TTY::Color::YELLOW);
+    TTY::putString(uint64ToString(pmm_G->totalPages / 256), TTY::Color::YELLOW);
     TTY::putString(" MiB)\n", TTY::Color::SILVER);
 }

@@ -14,7 +14,7 @@
 
 void* operator new(uint64_t size)
 {
-    auto result = Libc::Memory::kmalloc(size);
+    Result<void*> result = Libc::Memory::kmalloc(size);
     if (!result) kpanic("OOM while allocating memory (new)");
     return result.value(); 
 }
@@ -25,7 +25,7 @@ void operator delete(void* ptr)
 }
 void* operator new[](uint64_t size)
 {
-    auto result = Libc::Memory::kmalloc(size);
+    Result<void*> result = Libc::Memory::kmalloc(size);
     if (!result) kpanic("OOM while allocating memory (new[])");
     return result.value(); 
 }
@@ -73,9 +73,21 @@ bool Libc::Memory::kgrowHeap(uint64_t size, Libc::Memory::BlockHeader* lastBlock
     // Now map the required pages
     for (uint64_t page = 0; page < pages; page++)
     {
-        uint64_t physicalAddress = pmm_G->allocFrame();
-        if (!physicalAddress) return false;
-        vmm_G->mapPage(lastAddress + page * 4096, physicalAddress, PAGE_PRESENT | PAGE_WRITABLE | PAGE_NX);
+        Result<uint64_t> physicalAddress = pmm_G->allocFrame();
+        if (!physicalAddress && physicalAddress.error() == Error::OUT_OF_MEMORY)
+        {
+            ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
+            ::TTY::putString("Could not allocate a free frame due to OOM!\n", TTY::Color::WHITE);
+            return false;
+        }
+        else if (!physicalAddress)
+        {
+            ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
+            ::TTY::putString("Could not allocate a free frame due to unknown error!\n", TTY::Color::WHITE);
+            return false;
+        }
+
+        vmm_G->mapPage(lastAddress + page * 4096, physicalAddress.value(), PAGE_PRESENT | PAGE_WRITABLE | PAGE_NX);
         // Libc::Memory::kmemset((void*)physicalAddress, 0, 4096);
     }
 

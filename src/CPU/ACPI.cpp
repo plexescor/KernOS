@@ -8,8 +8,8 @@
 
 #include <cstdint>
 
-extern const char* uint64ToString(uint64_t value, char* bufferOut, int bufferSize);
-extern void uint64ToHex(uint64_t value, char* buffer);
+extern KString uint64ToString(uint64_t value);
+extern KString uint64ToHex(uint64_t value);
 
 extern VirtualMemoryManager* vmm_G;
 extern PhysicalMemoryManager* pmm_G;

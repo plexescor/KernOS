@@ -1,6 +1,7 @@
 #include "Filesystem/VirtualFilesystem.hpp"
 #include "Framebuffer/Framebuffer.hpp"
 #include "Libc/Memory.hpp"
+#include "Libc/Result.hpp"
 #include "TTY/TTY.hpp"
 #include "GDT/GDT.hpp"
 #include "IDT/IDT.hpp"
@@ -68,47 +69,42 @@ static void halt()
 
 #include <stdint.h>
 // TODO; Change all acronyms to uppercase
-const char* uint64ToString(uint64_t value, char* bufferOut, int bufferSize)
+Libc::String::KString uint64ToString(uint64_t value)
 {
-    if (bufferSize < 21) 
-    {
-        return "";
-    }
-
-    int index = bufferSize - 1;
+    char bufferOut[21];
+    int index = 20;
     bufferOut[index] = '\0';
 
-    if (value == 0) 
+    if (value == 0)
     {
         bufferOut[--index] = '0';
-        return &bufferOut[index];
+        return KString(&bufferOut[index]);
     }
 
-    while (value > 0) 
+    while (value > 0)
     {
         index--;
         bufferOut[index] = '0' + (value % 10);
         value /= 10;
     }
 
-    return &bufferOut[index];
+    return KString(&bufferOut[index]);
 }
 
-void uint64ToHex(uint64_t value, char* buffer)
+Libc::String::KString uint64ToHex(uint64_t value)
 {
+    char buffer[19];
     const char* digits = "0123456789ABCDEF";
 
     buffer[0] = '0';
     buffer[1] = 'x';
 
     for (int i = 0; i < 16; i++)
-    {
         buffer[2 + i] = digits[(value >> (60 - i * 4)) & 0xF];
-    }
 
     buffer[18] = '\0';
+    return KString(buffer);
 }
-
 
 extern "C" void kernelMain()
 {
@@ -146,32 +142,6 @@ extern "C" void kernelMain()
 
     PhysicalMemoryManager pmm;
 
-    TTY::putString("[TEST] ", TTY::Color::CYAN);
-    TTY::putString("Allocating physical frame...\n", TTY::Color::WHITE);
-
-    uint64_t memory = pmm.allocFrame();
-
-    if (!memory)
-    {
-        TTY::putString("[FAIL] ", TTY::Color::RED);
-        TTY::putString("Physical frame allocation failed!\n", TTY::Color::WHITE);
-        halt();
-    }
-
-    char buffer[21];
-
-    uint64ToHex(memory, buffer);
-
-    TTY::putString("[ OK ] ", TTY::Color::LIME);
-    TTY::putString("Physical frame allocated at: ", TTY::Color::WHITE);
-    TTY::putString(buffer, TTY::Color::PURPLE);
-    TTY::putString("\n", TTY::Color::WHITE);
-
-    pmm.freeFrame(memory);
-
-    TTY::putString("[ OK ] ", TTY::Color::LIME);
-    TTY::putString("Physical frame freed.\n", TTY::Color::WHITE);
-
     struct limine_memmap_response* memoryMap = pmm.getMemoryMap_Limine();
 
     // Virtual Memory Manager
@@ -184,6 +154,73 @@ extern "C" void kernelMain()
 
     pmm_G = &pmm;
     vmm_G = &vmm;
+    // Heap mapping
+    TTY::putString("[INIT] ", TTY::Color::CYAN);
+    TTY::putString("Mapping kernel heap...\n", TTY::Color::WHITE);
+
+    uint64_t heapPages = KERNEL_HEAP_INITIAL / 4096;
+
+    for (uint64_t page = 0; page < heapPages; page++)
+    {
+        uint64_t virtualAddress = KERNEL_HEAP_START + (page * 4096);
+        Result<uint64_t> physicalAddress = pmm.allocFrame();
+
+        if (!physicalAddress && physicalAddress.error() == Error::OUT_OF_MEMORY)
+        {
+            TTY::putString("[FAIL] ", TTY::Color::RED);
+            TTY::putString("Out of physical memory while mapping heap!\n", TTY::Color::WHITE);
+            halt();
+        }
+        else if (!physicalAddress)
+        {
+            TTY::putString("[FAIL] ", TTY::Color::RED);
+            TTY::putString("Unknown error while mapping heap!\n", TTY::Color::WHITE);
+            halt();
+        }
+
+        vmm.mapPage(virtualAddress, physicalAddress.value(), PAGE_PRESENT | PAGE_WRITABLE);
+    }
+
+    TTY::putString("[ OK ] ", TTY::Color::LIME);
+    TTY::putString("Kernel heap mapped successfully.\n", TTY::Color::WHITE);
+
+    bool heapInitResult = Libc::Memory::kmallocInit(KERNEL_HEAP_START, KERNEL_HEAP_INITIAL);
+    if (!heapInitResult)
+    {
+        TTY::putString("[FAIL] ", TTY::Color::RED);
+        TTY::putString("Kernel heap initialization failed. System halted.\n", TTY::Color::WHITE);
+        halt();
+    }
+    TTY::putString("[ OK ] ", TTY::Color::LIME);
+    TTY::putString("Kernel heap initialised successfully with size: ", TTY::Color::WHITE);
+    TTY::putString(uint64ToString(KERNEL_HEAP_INITIAL/(1024)) + " Kilobytes\n", TTY::Color::YELLOW);
+
+    TTY::putString("[TEST] ", TTY::Color::CYAN);
+    TTY::putString("Allocating physical frame...\n", TTY::Color::WHITE);
+
+    Result<uint64_t> memory = pmm.allocFrame();
+
+    if (!memory && memory.error() == Error::OUT_OF_MEMORY)
+    {
+        TTY::putString("[FAIL] ", TTY::Color::RED);
+        TTY::putString("OOM while allocating physical frame!\n", TTY::Color::WHITE);
+        halt();
+    }
+    else if (!memory)
+    {
+        TTY::putString("[FAIL] ", TTY::Color::RED);
+        TTY::putString("Physical frame allocation failed due to unknown error!\n", TTY::Color::WHITE);
+        halt();
+    }
+
+    TTY::putString("[ OK ] ", TTY::Color::LIME);
+    TTY::putString("Physical frame allocated at: ", TTY::Color::WHITE);
+    TTY::putString(uint64ToHex(memory.value()) + "\n", TTY::Color::PURPLE);
+
+    pmm.freeFrame(memory.value());
+
+    TTY::putString("[ OK ] ", TTY::Color::LIME);
+    TTY::putString("Physical frame freed.\n", TTY::Color::WHITE);
 
     TTY::putString("[ OK ] ", TTY::Color::LIME);
     TTY::putString("Virtual Memory Manager initialized.\n", TTY::Color::WHITE);
@@ -221,43 +258,6 @@ extern "C" void kernelMain()
     TTY::putString("Keyboard interrupt configured.\n", TTY::Color::WHITE);
 
     __asm__("sti");
-
-    // Heap mapping
-    TTY::putString("[INIT] ", TTY::Color::CYAN);
-    TTY::putString("Mapping kernel heap...\n", TTY::Color::WHITE);
-
-    uint64_t heapPages = KERNEL_HEAP_INITIAL / 4096;
-
-    for (uint64_t page = 0; page < heapPages; page++)
-    {
-        uint64_t virtualAddress = KERNEL_HEAP_START + (page * 4096);
-        uint64_t physicalAddress = pmm.allocFrame();
-
-        if (!physicalAddress)
-        {
-            TTY::putString("[FAIL] ", TTY::Color::RED);
-            TTY::putString("Out of physical memory while mapping heap!\n", TTY::Color::WHITE);
-            halt();
-        }
-
-        vmm.mapPage(virtualAddress, physicalAddress, PAGE_PRESENT | PAGE_WRITABLE);
-    }
-
-    TTY::putString("[ OK ] ", TTY::Color::LIME);
-    TTY::putString("Kernel heap mapped successfully.\n", TTY::Color::WHITE);
-
-    bool heapInitResult = Libc::Memory::kmallocInit(KERNEL_HEAP_START, KERNEL_HEAP_INITIAL);
-    if (!heapInitResult)
-    {
-        TTY::putString("[FAIL] ", TTY::Color::RED);
-        TTY::putString("Kernel heap initialization failed. System halted.\n", TTY::Color::WHITE);
-        halt();
-    }
-    TTY::putString("[ OK ] ", TTY::Color::LIME);
-    TTY::putString("Kernel heap initialised successfully with size: ", TTY::Color::WHITE);
-    char buffer2[21];
-    TTY::putString(uint64ToString((KERNEL_HEAP_INITIAL/(1024)), buffer2, 21), TTY::Color::YELLOW);
-    TTY::putString(" Kilobytes\n", TTY::Color::YELLOW);
 
     if (!Driver::IO::NVMe::initialise()) halt();
     // Do a test now

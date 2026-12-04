@@ -2,6 +2,8 @@
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
 #include "Libc/Memory.hpp"
+#include "Libc/Result.hpp"
+
 #include "IO/PCI.hpp"
 #include "TTY/TTY.hpp"
 #include <cassert>
@@ -9,8 +11,8 @@
 
 uint64_t NVMEBAR0 = 0;
 
-extern void uint64ToHex(uint64_t value, char* buffer);
-extern const char* uint64ToString(uint64_t value, char* bufferOut, int bufferSize);
+extern KString uint64ToHex(uint64_t value);
+extern KString uint64ToString(uint64_t value);
 extern VirtualMemoryManager* vmm_G;
 extern PhysicalMemoryManager* pmm_G;
 
@@ -101,7 +103,17 @@ bool Driver::IO::NVMe::initialiseNamespaceData()
 {
     // Identifying the namespace
     // Get a new page for it
-    identityNamespace = pmm_G->allocFrame();
+    Result<uint64_t> allocationResult = pmm_G->allocFrame();
+    if (!allocationResult && allocationResult.error() == Error::OUT_OF_MEMORY)
+    {
+        kpanic("OOM in NVMe namespace initialisation!");
+    }
+    else if (!allocationResult)
+    {
+        kpanic("Unknown error in NVMe namespace initialisation!");
+    }
+    identityNamespace = allocationResult.value();
+
     if (!identityNamespace) return false;
     uint64_t identityNamespaceVirt = vmm_G->physicalToVirtual(identityNamespace);
 
@@ -134,13 +146,13 @@ bool Driver::IO::NVMe::initialiseNamespaceData()
         return false;
     }
 
-    char bufTotalSectors[21];
-    char bufActiveIndex[21];
-    char bufSectorSize[21];
-    char bufMetadataSize[21];
-    char bufUsableSectors[21];
-    char bufTotalBytes[21];
-    char bufTotalUsableBytes[21];
+    // char bufTotalSectors[21];
+    // char bufActiveIndex[21];
+    // char bufSectorSize[21];
+    // char bufMetadataSize[21];
+    // char bufUsableSectors[21];
+    // char bufTotalBytes[21];
+    // char bufTotalUsableBytes[21];
 
     IdentifyNamespaceData* data = reinterpret_cast<IdentifyNamespaceData*>(identityNamespaceVirt);
 
@@ -198,12 +210,12 @@ bool Driver::IO::NVMe::initialiseNamespaceData()
 
     ::TTY::putString("[INFO] ", TTY::Color::CYAN);
     ::TTY::putString("Total Bytes: ", TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(totalBytes, bufTotalBytes, 21), TTY::Color::YELLOW);
+    ::TTY::putString(uint64ToString(totalBytes), TTY::Color::YELLOW);
     ::TTY::putString("\n", TTY::Color::WHITE);
 
     ::TTY::putString("[INFO] ", TTY::Color::CYAN);
     ::TTY::putString("Total Usable Bytes: ", TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(totalUsableBytes, bufTotalUsableBytes, 21), TTY::Color::YELLOW);
+    ::TTY::putString(uint64ToString(totalUsableBytes), TTY::Color::YELLOW);
     ::TTY::putString("\n", TTY::Color::WHITE);
 
     return true;
@@ -327,12 +339,9 @@ bool Driver::IO::NVMe::initialise()
 bool Driver::IO::NVMe::initialiseController()
 {
     NVMEBAR0 = ::IO::PCI::getBAR0_NVME();
-    char buffer[21];
-    uint64ToHex(NVMEBAR0, buffer);
     ::TTY::putString("[TEST] ", ::TTY::Color::CYAN);
     ::TTY::putString("NVME BAR0 Address Hex: ", ::TTY::Color::WHITE);
-    ::TTY::putString(buffer, ::TTY::Color::PURPLE);
-    ::TTY::putString("\n", TTY::Color::WHITE);
+    ::TTY::putString(uint64ToHex(NVMEBAR0) + "\n", ::TTY::Color::PURPLE);
 
     vmm_G->mapPage(NVMEBAR0, NVMEBAR0, PAGE_PRESENT | PAGE_WRITABLE | PAGE_NX | PAGE_CACHE_DISABLE);
 
@@ -348,10 +357,8 @@ bool Driver::IO::NVMe::initialiseController()
     // Clear the buffer
 
     ::TTY::putString("[TEST] ", ::TTY::Color::CYAN);
-    const char* minSizeStr = uint64ToString(minimumSupportedPageSize, buffer, 21);
     ::TTY::putString("Minimum page size supported by the NVMe: ", ::TTY::Color::WHITE);
-    ::TTY::putString(minSizeStr, ::TTY::Color::YELLOW);
-    ::TTY::putString("\n", ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(minimumSupportedPageSize) + "\n", ::TTY::Color::YELLOW);
 
     // we will only map in 4096 per page for now
     if (minimumSupportedPageSize > 4096)
@@ -389,8 +396,28 @@ bool Driver::IO::NVMe::initialiseController()
 bool Driver::IO::NVMe::initialiseAdminQueue()
 {
     // Now allocate two pages for ASQ, and ACQ
-    ASQPhysical = pmm_G->allocFrame();
-    ACQPhysical = pmm_G->allocFrame();
+    Result<uint64_t> allocationResult = pmm_G->allocFrame();
+    if (!allocationResult && allocationResult.error() == Error::OUT_OF_MEMORY)
+    {
+        kpanic("OOM in frame creation!");
+    }
+    else if (!allocationResult)
+    {
+        kpanic("Unknown error in frame creation!");
+    }
+
+    Result<uint64_t> allocationResult2nd = pmm_G->allocFrame();
+    if (!allocationResult2nd && allocationResult2nd.error() == Error::OUT_OF_MEMORY)
+    {
+        kpanic("OOM in frame creation!");
+    }
+    else if (!allocationResult2nd)
+    {
+        kpanic("Unknown error in frame creation!");
+    }
+
+    ASQPhysical = allocationResult.value();
+    ACQPhysical = allocationResult2nd.value();
 
     vmm_G->mapPage(ASQPhysical, ASQPhysical, PAGE_WRITABLE | PAGE_PRESENT | PAGE_NX | PAGE_CACHE_DISABLE);
     vmm_G->mapPage(ACQPhysical, ACQPhysical, PAGE_WRITABLE | PAGE_PRESENT | PAGE_NX | PAGE_CACHE_DISABLE);
@@ -442,7 +469,17 @@ bool Driver::IO::NVMe::initialiseAdminQueue()
 bool Driver::IO::NVMe::initialiseIdentity()
 {
     // Now we get info from the NVMe
-    identity = pmm_G->allocFrame();
+    Result<uint64_t> allocationResult = pmm_G->allocFrame();
+    if (!allocationResult && allocationResult.error() == Error::OUT_OF_MEMORY)
+    {
+        kpanic("OOM in NVMe namespace initialisation!");
+    }
+    else if (!allocationResult)
+    {
+        kpanic("Unknown error in NVMe namespace initialisation!");
+    }
+
+    identity = allocationResult.value();
     if (!identity) return false;
     if (identity & 0xFFF)
     {
@@ -494,8 +531,29 @@ bool Driver::IO::NVMe::initialiseIdentity()
 
 bool Driver::IO::NVMe::initialiseIOQueue()
 {
-    IOCQPhysical = pmm_G->allocFrame();
-    IOSQPhysical = pmm_G->allocFrame();
+    Result<uint64_t> allocationResult = pmm_G->allocFrame();
+    if (!allocationResult && allocationResult.error() == Error::OUT_OF_MEMORY)
+    {
+        kpanic("OOM in frame creation!");
+    }
+    else if (!allocationResult)
+    {
+        kpanic("Unknown error in frame creation!");
+    }
+
+    Result<uint64_t> allocationResult2nd = pmm_G->allocFrame();
+    if (!allocationResult2nd && allocationResult2nd.error() == Error::OUT_OF_MEMORY)
+    {
+        kpanic("OOM in frame creation!");
+    }
+    else if (!allocationResult2nd)
+    {
+        kpanic("Unknown error in frame creation!");
+    }
+
+    IOCQPhysical = allocationResult.value();
+    IOSQPhysical = allocationResult2nd.value();
+
     if (!IOCQPhysical || !IOSQPhysical) return false;
     
     vmm_G->mapPage(IOCQPhysical, IOCQPhysical, PAGE_CACHE_DISABLE | PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
@@ -630,39 +688,51 @@ bool Driver::IO::NVMe::API::writeSectors(uint64_t sectorStart, uint64_t sectorCo
 
 bool Driver::IO::NVMe::API::zeroOutSectors(uint64_t sectorStart, uint64_t sectorCount)
 {
-    uint64_t zeroBuffer = pmm_G->allocFrame();
-    if (!zeroBuffer) 
+    Result<uint64_t> zeroBuffer = pmm_G->allocFrame();
+    if (!zeroBuffer && zeroBuffer.error() == Error::OUT_OF_MEMORY) 
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame! OOM?\n", TTY::Color::WHITE);
+        ::TTY::putString("Could not allocate a free frame due to OOM\n", TTY::Color::WHITE);
         return false;
     }
-    uint64_t zeroBufferVirtual = vmm_G->physicalToVirtual(zeroBuffer);
-    vmm_G->mapPage(zeroBufferVirtual, zeroBuffer, PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
+    else if (!zeroBuffer) 
+    {
+        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
+        ::TTY::putString("Could not allocate a free frame due to unknown error\n", TTY::Color::WHITE);
+        return false;
+    }
+
+    uint64_t zeroBufferVirtual = vmm_G->physicalToVirtual(zeroBuffer.value());
+    vmm_G->mapPage(zeroBufferVirtual, zeroBuffer.value(), PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
 
     Libc::Memory::kmemset((void*)zeroBufferVirtual, 0, 4096);
-    if (!Driver::IO::NVMe::API::writeSectors(sectorStart, sectorCount, zeroBuffer))
+    if (!Driver::IO::NVMe::API::writeSectors(sectorStart, sectorCount, zeroBuffer.value()))
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
         ::TTY::putString("Unknown error while writing sectors to disk!\n", TTY::Color::WHITE);
         return false;
     }
 
-    pmm_G->freeFrame(zeroBuffer);
+    pmm_G->freeFrame(zeroBuffer.value());
     vmm_G->unMapPage(zeroBufferVirtual);
     return true;
 }
 
 bool Driver::IO::NVMe::Test::testRound()
 {
-    uint64_t commonBuffer = pmm_G->allocFrame();
-    if (!commonBuffer) 
+    Result<uint64_t> commonBuffer = pmm_G->allocFrame();
+    if (!commonBuffer && commonBuffer.error() == Error::OUT_OF_MEMORY) 
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame! OOM?\n", TTY::Color::WHITE);
+        ::TTY::putString("Could not allocate a free frame due to OOM\n", TTY::Color::WHITE);
     }
-    uint64_t virtualBuffer = vmm_G->physicalToVirtual(commonBuffer);
-    vmm_G->mapPage(virtualBuffer, commonBuffer, PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
+    else if (!commonBuffer) 
+    {
+        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
+        ::TTY::putString("Could not allocate a free frame due to unknown error\n", TTY::Color::WHITE);
+    }
+    uint64_t virtualBuffer = vmm_G->physicalToVirtual(commonBuffer.value());
+    vmm_G->mapPage(virtualBuffer, commonBuffer.value(), PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
 
     Libc::Memory::kmemset((void*)virtualBuffer, 0, 4096);
 
@@ -675,7 +745,7 @@ bool Driver::IO::NVMe::Test::testRound()
     vbuf[4] = 'o';
 
     // ::TTY::putString("[TEST] Before write\n", TTY::Color::WHITE);
-    if(!Driver::IO::NVMe::API::writeSectors(0, 1, commonBuffer))
+    if(!Driver::IO::NVMe::API::writeSectors(0, 1, commonBuffer.value()))
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
         ::TTY::putString("Unknown error while writing sectors to disk!\n", TTY::Color::WHITE);
@@ -684,21 +754,27 @@ bool Driver::IO::NVMe::Test::testRound()
 
     // Libc::Memory::kmemset((void*)virtualBuffer, 0, 4096);
 
-    uint64_t commonBuffer2 = pmm_G->allocFrame();
-    if (!commonBuffer2) 
+    Result<uint64_t> commonBuffer2 = pmm_G->allocFrame();
+    if (!commonBuffer2 && commonBuffer2.error() == Error::OUT_OF_MEMORY) 
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame! OOM?\n", TTY::Color::WHITE);
+        ::TTY::putString("Could not allocate a free frame due to OOM\n", TTY::Color::WHITE);
     }
-    uint64_t virtualBuffer2 = vmm_G->physicalToVirtual(commonBuffer2);
-    vmm_G->mapPage(virtualBuffer2, commonBuffer2, PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
+    else if (!commonBuffer2) 
+    {
+        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
+        ::TTY::putString("Could not allocate a free frame due to unknown error\n", TTY::Color::WHITE);
+    }
+
+    uint64_t virtualBuffer2 = vmm_G->physicalToVirtual(commonBuffer2.value());
+    vmm_G->mapPage(virtualBuffer2, commonBuffer2.value(), PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
 
     Libc::Memory::kmemset((void*)virtualBuffer2, 0, 4096);
 
     uint8_t* vbuf2 = reinterpret_cast<uint8_t*>(virtualBuffer2);
 
 
-    if (!Driver::IO::NVMe::API::readSectors(0, 1, commonBuffer2))
+    if (!Driver::IO::NVMe::API::readSectors(0, 1, commonBuffer2.value()))
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
         ::TTY::putString("Error while reading sectors from disk!\n", TTY::Color::WHITE);
@@ -708,12 +784,11 @@ bool Driver::IO::NVMe::Test::testRound()
     {
         ::TTY::putString("[PASS] ", ::TTY::Color::LIME);
         ::TTY::putString("Disk round test passed!\n", TTY::Color::WHITE);
-
-        pmm_G->freeFrame(commonBuffer);
-        pmm_G->freeFrame(commonBuffer2);
-        vmm_G->unMapPage(virtualBuffer);
-        vmm_G->unMapPage(virtualBuffer2);
         return true;
     }
+    pmm_G->freeFrame(commonBuffer.value());
+    pmm_G->freeFrame(commonBuffer2.value());
+    vmm_G->unMapPage(virtualBuffer);
+    vmm_G->unMapPage(virtualBuffer2);
     return false;
 }

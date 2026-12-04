@@ -27,8 +27,8 @@
 
 
 extern VirtualMemoryManager* vmm_G;
-extern void uint64ToHex(uint64_t value, char* buffer);
-extern const char* uint64ToString(uint64_t value, char* bufferOut, int bufferSize);
+extern KString uint64ToHex(uint64_t value);
+extern KString uint64ToString(uint64_t value);
 
 static uint64_t IOAPICBase = 0xFEC00000;
 static uint32_t keyboardGSI = 1; // Safe defaults

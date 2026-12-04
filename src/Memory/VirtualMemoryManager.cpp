@@ -1,4 +1,5 @@
 #include "Memory/VirtualMemoryManager.hpp"
+#include "Libc/Result.hpp"
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Libc/Memory.hpp"
 #include <cstdint>
@@ -127,10 +128,18 @@ void VirtualMemoryManager::mapKernelPrerequisites()
 
 uint64_t VirtualMemoryManager::createTable()
 {
-    uint64_t physical = pmm->allocFrame();
+    Result<uint64_t> physical = pmm->allocFrame();
+    if (!physical && physical.error() == Error::OUT_OF_MEMORY)
+    {
+        kpanic("OOM while creating VMM Table!");
+    }
+    else if (!physical)
+    {
+        kpanic("Unknown error while creating VMM Table!");
+    }
     // TODO: Verify OOM
-    Libc::Memory::kmemset((uint8_t*)physicalToVirtual(physical), 0, 4096);
-    return physical;
+    Libc::Memory::kmemset((uint8_t*)physicalToVirtual(physical.value()), 0, 4096);
+    return physical.value();
 }
 
 void VirtualMemoryManager::activate()

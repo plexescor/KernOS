@@ -25,10 +25,14 @@ void TTY::init()
     struct limine_framebuffer* fb = Framebuffer::getFramebuffer(0);
 	uint64_t pitch = Framebuffer::getFramebufferPitch(fb);
     backBufferSize = pitch * fb->height;
-    auto allocationResult = Libc::Memory::kmalloc(backBufferSize);
-    if (!allocationResult)
+    Result<void*> allocationResult = Libc::Memory::kmalloc(backBufferSize);
+    if (!allocationResult && allocationResult.error() == Error::OUT_OF_MEMORY)
     {
-        kpanic("OOM while allocating frame buffer!");
+        kpanic("OOM in KString construction!");
+    }
+    else if (!allocationResult)
+    {
+        kpanic("Unknown error in KString construction!");
     }
     backBuffer = reinterpret_cast<uint8_t*>(allocationResult.value()); 
     Libc::Memory::kmemset(backBuffer, 0, backBufferSize);

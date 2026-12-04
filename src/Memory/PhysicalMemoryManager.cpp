@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <cstddef>
 
+#include "Libc/Result.hpp"
+
 #define LIMINE_MEMMAP_REQUEST { LIMINE_COMMON_MAGIC, 0x67cf3d9d378a806f, 0xe304acdfc50c3c62 }
 #define LIMINE_HHDM_REQUEST { LIMINE_COMMON_MAGIC, 0x48dcf1cb8ad2b852, 0x63984e959a98244b }
 
@@ -141,7 +143,7 @@ bool PhysicalMemoryManager::initialiseBitmap()
 }
 
 // Returns physical address of a page
-uint64_t PhysicalMemoryManager::allocFrame()
+Result<uint64_t> PhysicalMemoryManager::allocFrame()
 {
     for (uint64_t byte = 0; byte < bitmapBytes; byte++)
     {
@@ -164,7 +166,7 @@ uint64_t PhysicalMemoryManager::allocFrame()
             }
         }
     }
-    return 0; // Out
+    return Error::OUT_OF_MEMORY; // OOM
 }
 
 // Frees a page given its physical address
