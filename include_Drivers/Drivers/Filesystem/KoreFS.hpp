@@ -2,6 +2,7 @@
 
 #include "Filesystem/VirtualFilesystem.hpp"
 #include "Libc/String.hpp"
+#include "Libc/Result.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -64,7 +65,7 @@ namespace Drivers::Filesystem
         void printDriveHeader();
         bool initialise();
         bool writeDriveHeader();
-        std::optional<DriveHeader> readDriveheader();
+        Result<DriveHeader> readDriveheader();
 
         // now actual io
         bool readFile(KString path, void* out, uint64_t size);

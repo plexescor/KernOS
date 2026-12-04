@@ -9,7 +9,6 @@
 
 #include "Drivers/IO/NVMe.hpp" // May need to make an abstraction
 #include <cstdint>
-#include <optional>
 
 // TODO maybe keep sectorSize in mind to write data, its 512 on qemu so i guess we will do it later
 
@@ -45,8 +44,8 @@ VirtualFileSystem::VirtualFileSystemDriver* Drivers::Filesystem::KoreFS::getVFSD
 
 bool Drivers::Filesystem::KoreFS::driveHeaderExists()
 {
-    std::optional<DriveHeader> header = readDriveheader();
-    if (!header.has_value())
+    Result<DriveHeader> header = readDriveheader();
+    if (!header)
     {
         ::TTY::putString("[KOREFS] Failed to read DriveHeader.\n", ::TTY::Color::RED);
         return false;
@@ -56,15 +55,15 @@ bool Drivers::Filesystem::KoreFS::driveHeaderExists()
     const char expectedMagic[8] = {'K', 'O', 'R', 'E', 'F', 'S', ' ', ' '};
     for (size_t i = 0; i < 8; i++)
     {
-        if (header->magic[i] != expectedMagic[i]) return false;
+        if (header.value().magic[i] != expectedMagic[i]) return false;
     }
     return true;
 }
 
 void Drivers::Filesystem::KoreFS::printDriveHeader()
 {
-    std::optional<DriveHeader> header = readDriveheader();
-    if (!header.has_value())
+    Result<DriveHeader> header = readDriveheader();
+    if (!header)
     {
         ::TTY::putString("[KOREFS] Failed to read DriveHeader.\n", ::TTY::Color::RED);
         return;
@@ -72,7 +71,7 @@ void Drivers::Filesystem::KoreFS::printDriveHeader()
 
     // Safely null-terminate the 8-byte magic array before printing
     char magicStr[9];
-    Libc::Memory::kmemcpy(magicStr, header->magic, 8);
+    Libc::Memory::kmemcpy(magicStr, header.value().magic, 8);
     magicStr[8] = '\0';
 
     ::TTY::putString("[KOREFS] Magic:      \"", ::TTY::Color::WHITE);
@@ -80,39 +79,39 @@ void Drivers::Filesystem::KoreFS::printDriveHeader()
     ::TTY::putString("\"\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] SectorSize: ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->sectorSize), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header.value().sectorSize), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] DriveSize:  ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->driveSize), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header.value().driveSize), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] UsedSpace:  ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->usedSpace), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header.value().usedSpace), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] FreeSpace:  ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->freeSpace), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header.value().freeSpace), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] RootFolderHeaderSector: ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->rootFolderHeaderSector), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header.value().rootFolderHeaderSector), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] FreeRegionCount:        ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->freeRegionCount), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header.value().freeRegionCount), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] MaxEntries:             ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->maxEntries), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header.value().maxEntries), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] ReservedRegionsBytes:   ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->reservedRegionsBytes), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header.value().reservedRegionsBytes), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
     ::TTY::putString("[KOREFS] ReservedRegionSpan:     ", ::TTY::Color::WHITE);
-    ::TTY::putString(uint64ToString(header->reservedRegionSpan), ::TTY::Color::WHITE);
+    ::TTY::putString(uint64ToString(header.value().reservedRegionSpan), ::TTY::Color::WHITE);
     ::TTY::putString("\n", ::TTY::Color::WHITE);
 
 }
@@ -210,14 +209,13 @@ bool Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64
     uint64_t sectorSize = Driver::IO::NVMe::API::getSectorSize();
     uint64_t entriesPerSector = sectorSize / sizeof(FreeRegion);
 
-    std::optional<DriveHeader> driveHeader = readDriveheader();
-    if (!driveHeader.has_value())
+    Result<DriveHeader> driveHeader = readDriveheader();
+    if (!driveHeader)
     {
         ::TTY::putString("[FAIL] ", TTY::Color::RED);
         ::TTY::putString("DriveHeader does not exist on drive!\n", TTY::Color::WHITE);
         return false;
     }
-
 
     Result<uint64_t> buffer = pmm_G->allocFrame();
     if (!buffer && buffer.error() == Error::OUT_OF_MEMORY)
@@ -278,7 +276,7 @@ bool Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64
 }
 
 // TODO change to Result<T>
-std::optional<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::KoreFS::readDriveheader()
+Result<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::KoreFS::readDriveheader()
 {
     
     Result<uint64_t> buffer = pmm_G->allocFrame();
@@ -286,13 +284,13 @@ std::optional<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::Kor
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
         ::TTY::putString("Could not allocate a free frame due to OOM!\n", TTY::Color::WHITE);
-        return std::nullopt;
+        return Error::OUT_OF_MEMORY;
     }
     else if (!buffer)
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
         ::TTY::putString("Could not allocate a free frame due to unknown error!\n", TTY::Color::WHITE);
-        return std::nullopt;
+        return Error::UNKNOWN_ERROR;
     }
 
     uint64_t bufferVirtual = vmm_G->physicalToVirtual(buffer.value());
@@ -306,7 +304,7 @@ std::optional<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::Kor
         ::TTY::putString("Unknown error while reading sectors from disk!\n", TTY::Color::WHITE);
         pmm_G->freeFrame(buffer.value());
         vmm_G->unMapPage(bufferVirtual);
-        return std::nullopt;
+        return Error::UNKNOWN_ERROR;
     }
 
     Drivers::Filesystem::KoreFS::DriveHeader header = {};

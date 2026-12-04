@@ -10,7 +10,8 @@ enum class Error : uint64_t
     NONE = 0,
     NULL_POINTER = 1,
     FILE_NOT_FOUND = 2,
-    OUT_OF_MEMORY = 3
+    OUT_OF_MEMORY = 3,
+    UNKNOWN_ERROR = 67
 };
 
 template <typename T>
