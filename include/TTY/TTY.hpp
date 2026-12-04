@@ -2,8 +2,7 @@
 #include <cstdint>
 #include <cstddef>
 
-#include "Libc/String.hpp"
-using namespace Libc::String;
+#include "Type/KString.hpp"
 
 namespace TTY
 {

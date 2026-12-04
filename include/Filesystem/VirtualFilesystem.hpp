@@ -1,8 +1,7 @@
 #pragma once
-#include "Libc/String.hpp"
+#include "Type/KString.hpp"
 #include <cstdint>
 
-using namespace Libc::String;
 
 // TODO, make this capable of registering multiple drivers, and a some sort of priority index to choose best driver
 // but that is to be done when we have <vector> equivalent

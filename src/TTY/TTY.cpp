@@ -8,8 +8,7 @@
 
 #include "Kernel/Prelude.hpp"
 
-#include "Libc/String.hpp"
-using namespace Libc::String;
+#include "Type/KString.hpp"
 
 extern char _binary_Fonts_Font_psf_start[];
 extern char _binary_Fonts_Font_psf_end[];

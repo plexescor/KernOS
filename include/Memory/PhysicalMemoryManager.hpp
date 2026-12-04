@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 #include "limine.h"
-#include "Libc/Result.hpp"
+#include "Type/Result.hpp"
 class PhysicalMemoryManager
 {
     public:

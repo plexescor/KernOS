@@ -1,0 +1,36 @@
+#pragma once
+#include <cstdint>
+// Global scope is fine for these objects etc
+
+//vision: Result<T, error> , result.isOk() and result.value and result.error and if (!result)
+
+// TODO, do move or some other way when someone does Result.value()
+enum class Error : uint64_t
+{
+    NONE = 0,
+    NULL_POINTER = 1,
+    FILE_NOT_FOUND = 2,
+    OUT_OF_MEMORY = 3,
+    OUT_OF_RANGE = 4,
+    UNKNOWN_ERROR = 67
+};
+
+template <typename T>
+struct [[nodiscard]] Result
+{
+    // The names for these are like these because i wanted my functions to be value() and error()
+    private: 
+        Error error_Internal;
+        T value_Internal;
+
+    public:
+        Result(T val) : error_Internal(Error::NONE), value_Internal(val) {}; // happy case (success)
+        Result(Error err): error_Internal(err), value_Internal{} {}; // if theres an error
+
+        bool isOk() const { return error_Internal == Error::NONE; }
+        T value() const { return value_Internal; }
+        Error error() const { return error_Internal; }
+        explicit operator bool() const { return isOk(); } // use explicit so it doesnt auto convert to bool out of context
+};
+
+// TODO we need special case for void

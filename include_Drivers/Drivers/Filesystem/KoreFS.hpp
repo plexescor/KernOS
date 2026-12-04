@@ -1,13 +1,12 @@
 #pragma once
 
 #include "Filesystem/VirtualFilesystem.hpp"
-#include "Libc/String.hpp"
-#include "Libc/Result.hpp"
+#include "Type/KString.hpp"
+#include "Type/Result.hpp"
 
 #include <cstdint>
 #include <optional>
 
-using namespace Libc::String;
 
 namespace Drivers::Filesystem
 {

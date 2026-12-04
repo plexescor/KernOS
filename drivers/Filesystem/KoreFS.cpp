@@ -1,11 +1,11 @@
 #include "Drivers/Filesystem/KoreFS.hpp"
 #include "Filesystem/VirtualFilesystem.hpp"
-#include "Libc/Result.hpp"
+#include "Type/Result.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
 #include "TTY/TTY.hpp"
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Libc/Memory.hpp"
-#include "Libc/String.hpp"
+#include "Type/KString.hpp"
 
 #include "Drivers/IO/NVMe.hpp" // May need to make an abstraction
 #include <cstdint>
@@ -16,8 +16,6 @@
 
 // FUTURE may need to update the starting LBA of our header to be compliant with the one 
 // told by the GPT header
-
-using namespace Libc::String;
 
 extern PhysicalMemoryManager* pmm_G;
 extern VirtualMemoryManager* vmm_G;

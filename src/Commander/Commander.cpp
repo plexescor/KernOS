@@ -4,7 +4,7 @@
 #include "Memory/VirtualMemoryManager.hpp"
 #include "TTY/TTY.hpp"
 
-#include "Libc/String.hpp" 
+#include "Type/KString.hpp" 
 #include "Libc/Memory.hpp"
 
 #include <cpuid.h> // dw fine, gcc ftg
@@ -18,8 +18,6 @@ static volatile limine_bootloader_info_request bootloader_info_request =
     .revision = 0,
     .response = nullptr
 };
-
-using namespace Libc::String;
 
 static KString wordBuffer = "";
 

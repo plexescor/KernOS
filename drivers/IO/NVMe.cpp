@@ -2,7 +2,7 @@
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
 #include "Libc/Memory.hpp"
-#include "Libc/Result.hpp"
+#include "Type/Result.hpp"
 
 #include "IO/PCI.hpp"
 #include "TTY/TTY.hpp"

@@ -1,7 +1,7 @@
 #include "Filesystem/VirtualFilesystem.hpp"
 #include "Framebuffer/Framebuffer.hpp"
 #include "Libc/Memory.hpp"
-#include "Libc/Result.hpp"
+#include "Type/Result.hpp"
 #include "TTY/TTY.hpp"
 #include "GDT/GDT.hpp"
 #include "IDT/IDT.hpp"
@@ -10,7 +10,8 @@
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
 #include "Commander/Commander.hpp"
-#include "Libc/String.hpp"
+
+#include "Type/KString.hpp"
 
 #include "limine.h"
 
@@ -69,7 +70,7 @@ static void halt()
 
 #include <stdint.h>
 // TODO; Change all acronyms to uppercase
-Libc::String::KString uint64ToString(uint64_t value)
+KString uint64ToString(uint64_t value)
 {
     char bufferOut[21];
     int index = 20;
@@ -91,7 +92,7 @@ Libc::String::KString uint64ToString(uint64_t value)
     return KString(&bufferOut[index]);
 }
 
-Libc::String::KString uint64ToHex(uint64_t value)
+KString uint64ToHex(uint64_t value)
 {
     char buffer[19];
     const char* digits = "0123456789ABCDEF";

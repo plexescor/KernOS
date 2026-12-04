@@ -1,5 +1,5 @@
 #include "Memory/VirtualMemoryManager.hpp"
-#include "Libc/Result.hpp"
+#include "Type/Result.hpp"
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Libc/Memory.hpp"
 #include <cstdint>

@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cstddef>
 
-#include "Libc/Result.hpp"
+#include "Type/Result.hpp"
 
 #define LIMINE_MEMMAP_REQUEST { LIMINE_COMMON_MAGIC, 0x67cf3d9d378a806f, 0xe304acdfc50c3c62 }
 #define LIMINE_HHDM_REQUEST { LIMINE_COMMON_MAGIC, 0x48dcf1cb8ad2b852, 0x63984e959a98244b }

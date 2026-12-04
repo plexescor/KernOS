@@ -3,7 +3,7 @@
 #include <cstddef>
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
-#include "Libc/Result.hpp"
+#include "Type/Result.hpp"
 
 void* operator new(unsigned long size);
 void* operator new[](unsigned long size);

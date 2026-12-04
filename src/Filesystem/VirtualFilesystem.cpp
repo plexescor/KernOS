@@ -1,9 +1,8 @@
 #include "Filesystem/VirtualFilesystem.hpp"
 
-#include "Libc/String.hpp"
+#include "Type/KString.hpp"
 #include "TTY/TTY.hpp"
 
-using namespace Libc::String;
 using namespace VirtualFileSystem;
 
 VirtualFileSystemManager::VirtualFileSystemManager(VirtualFileSystemDriver* driver)

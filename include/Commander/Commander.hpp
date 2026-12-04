@@ -1,8 +1,7 @@
 #pragma once
 #include "IO/Keyboard.hpp"
-#include "Libc/String.hpp"
+#include "Type/KString.hpp"
 
-using namespace Libc::String;
 namespace Commander 
 {
     void handleCommander();
