@@ -260,11 +260,11 @@ extern "C" void kernelMain()
 
     __asm__("sti");
 
-    if (!Driver::IO::NVMe::initialise()) halt();
+    if (!Drivers::IO::NVMe::initialise()) halt();
     // Do a test now
-    // if (!Driver::IO::NVMe::API::zeroOutSectors(0, 1)) halt();
+    // if (!Drivers::IO::NVMe::API::zeroOutSectors(1, 4095)) halt();
     // TTY::putString("[ OK ] ", TTY::Color::LIME);
-    // TTY::putString("Zeroes out the first LBA of the NVMe.\n", TTY::Color::WHITE);
+    // TTY::putString("Zeroed out the first LBA of the NVMe.\n", TTY::Color::WHITE);
 
     VirtualFileSystem::VirtualFileSystemManager vfs(Drivers::Filesystem::KoreFS::getVFSDriver());
     if (!(vfs.initialise()))

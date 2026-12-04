@@ -96,11 +96,11 @@ KoreFS is a custom filesystem specifically designed for KernOS.
   uint64_t sectorSpan; //rounded, not sure about folder
   uint8_t type; // 0 = file, 1 = folder
   uint64_t flags; // Not used currently
+  uint64_t dataOffset; // We will come back to this
   uint64_t chunkCount; 
   // chunkCount was what i was talking about, if this is 0, then  this file fits in 1 sector (usually the same sector as the header), MAX_CHUNKS=128 btw
   uint64_t chunkSectorStart[MAX_CHUNKS]; // Contains LBAs, position matters
   uint64_t chunkSectorSpan[MAX_CHUNKS]; // Contains their Spans, position matters
-  uint64_t dataOffset; // We will come back to this
   ```
 - Some issues which are shit (We will call this issue: ***2217 Horror***, remember that)
   - Now the issue, now its needed that the size of the struct is inferrebale at compile time, if it were to be donem the size would have been 2217 bytes. 

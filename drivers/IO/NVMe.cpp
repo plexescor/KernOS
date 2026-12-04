@@ -99,7 +99,7 @@ static void mmioWrite(uint64_t base, uint64_t offset, T value)
     *reinterpret_cast<volatile T*>(base + offset) = value;
 }
 
-bool Driver::IO::NVMe::initialiseNamespaceData()
+bool Drivers::IO::NVMe::initialiseNamespaceData()
 {
     // Identifying the namespace
     // Get a new page for it
@@ -138,8 +138,8 @@ bool Driver::IO::NVMe::initialiseNamespaceData()
         .CDW15 = 0x00
     };
 
-    Driver::IO::NVMe::submitAdminCommand(&identifyNamespaceEntry);
-    if (!Driver::IO::NVMe::pollAdminCommandCompletion())
+    Drivers::IO::NVMe::submitAdminCommand(&identifyNamespaceEntry);
+    if (!Drivers::IO::NVMe::pollAdminCommandCompletion())
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
         ::TTY::putString("NVMe Namespace Identify command failed!\n", ::TTY::Color::WHITE);
@@ -221,7 +221,7 @@ bool Driver::IO::NVMe::initialiseNamespaceData()
     return true;
 }
 
-void Driver::IO::NVMe::submitAdminCommand(SubmissionQueueEntry* entry)
+void Drivers::IO::NVMe::submitAdminCommand(SubmissionQueueEntry* entry)
 {
     SubmissionQueueEntry* sq = reinterpret_cast<SubmissionQueueEntry*>(ASQVirtual);
     sq[adminSQTail] = *entry;
@@ -233,7 +233,7 @@ void Driver::IO::NVMe::submitAdminCommand(SubmissionQueueEntry* entry)
     mmioWrite<uint32_t>(NVMEBAR0, sqDoorbellOffset, adminSQTail);
 }
 
-bool Driver::IO::NVMe::pollAdminCommandCompletion()
+bool Drivers::IO::NVMe::pollAdminCommandCompletion()
 {
     volatile CompletionQueueEntry* cq = reinterpret_cast<volatile CompletionQueueEntry*>(ACQVirtual);
     while (true)
@@ -260,7 +260,7 @@ bool Driver::IO::NVMe::pollAdminCommandCompletion()
 }
 
 
-void Driver::IO::NVMe::submitIOCommand(SubmissionQueueEntry* entry)
+void Drivers::IO::NVMe::submitIOCommand(SubmissionQueueEntry* entry)
 {
     SubmissionQueueEntry* sq = reinterpret_cast<SubmissionQueueEntry*>(IOSQVirtual);
     sq[IOSQTail] = *entry;
@@ -272,7 +272,7 @@ void Driver::IO::NVMe::submitIOCommand(SubmissionQueueEntry* entry)
     mmioWrite<uint32_t>(NVMEBAR0, sqDoorbellOffset, IOSQTail);
 }
 
-bool Driver::IO::NVMe::pollIOCommandCompletion()
+bool Drivers::IO::NVMe::pollIOCommandCompletion()
 {
     volatile CompletionQueueEntry* cq = reinterpret_cast<volatile CompletionQueueEntry*>(IOCQVirtual);
     while (true)
@@ -298,7 +298,7 @@ bool Driver::IO::NVMe::pollIOCommandCompletion()
 
 }
 
-void Driver::IO::NVMe::printNVMeInfo(uint64_t identity)
+void Drivers::IO::NVMe::printNVMeInfo(uint64_t identity)
 {
     uint8_t* raw = reinterpret_cast<uint8_t*>(identity);
 
@@ -319,15 +319,15 @@ void Driver::IO::NVMe::printNVMeInfo(uint64_t identity)
     ::TTY::putString("\n", TTY::Color::WHITE);
 }
 
-bool Driver::IO::NVMe::initialise()
+bool Drivers::IO::NVMe::initialise()
 {
     if (!vmm_G) return false;
     
-    if (!Driver::IO::NVMe::initialiseController()) return false;
-    if (!Driver::IO::NVMe::initialiseAdminQueue()) return false;
-    if (!Driver::IO::NVMe::initialiseIdentity()) return false;
-    if (!Driver::IO::NVMe::initialiseNamespaceData()) return false;
-    if (!Driver::IO::NVMe::initialiseIOQueue()) return false;
+    if (!Drivers::IO::NVMe::initialiseController()) return false;
+    if (!Drivers::IO::NVMe::initialiseAdminQueue()) return false;
+    if (!Drivers::IO::NVMe::initialiseIdentity()) return false;
+    if (!Drivers::IO::NVMe::initialiseNamespaceData()) return false;
+    if (!Drivers::IO::NVMe::initialiseIOQueue()) return false;
 
 
 
@@ -336,7 +336,7 @@ bool Driver::IO::NVMe::initialise()
     return true;
 }
 
-bool Driver::IO::NVMe::initialiseController()
+bool Drivers::IO::NVMe::initialiseController()
 {
     NVMEBAR0 = ::IO::PCI::getBAR0_NVME();
     ::TTY::putString("[TEST] ", ::TTY::Color::CYAN);
@@ -393,7 +393,7 @@ bool Driver::IO::NVMe::initialiseController()
     return true;
 }
 
-bool Driver::IO::NVMe::initialiseAdminQueue()
+bool Drivers::IO::NVMe::initialiseAdminQueue()
 {
     // Now allocate two pages for ASQ, and ACQ
     Result<uint64_t> allocationResult = pmm_G->allocFrame();
@@ -466,7 +466,7 @@ bool Driver::IO::NVMe::initialiseAdminQueue()
     return true;
 }
 
-bool Driver::IO::NVMe::initialiseIdentity()
+bool Drivers::IO::NVMe::initialiseIdentity()
 {
     // Now we get info from the NVMe
     Result<uint64_t> allocationResult = pmm_G->allocFrame();
@@ -510,8 +510,8 @@ bool Driver::IO::NVMe::initialiseIdentity()
         .CDW15 = 0x00
     };
 
-    Driver::IO::NVMe::submitAdminCommand(&identifyEntry);
-    if (!Driver::IO::NVMe::pollAdminCommandCompletion())
+    Drivers::IO::NVMe::submitAdminCommand(&identifyEntry);
+    if (!Drivers::IO::NVMe::pollAdminCommandCompletion())
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
         ::TTY::putString("NVMe Identify command failed!\n", ::TTY::Color::WHITE);
@@ -525,11 +525,11 @@ bool Driver::IO::NVMe::initialiseIdentity()
     // ::TTY::putString(model, TTY::Color::WHITE);
     // ::TTY::putString("\n", ::TTY::Color::WHITE);
 
-    Driver::IO::NVMe::printNVMeInfo(identityVirt);
+    Drivers::IO::NVMe::printNVMeInfo(identityVirt);
     return true;
 }
 
-bool Driver::IO::NVMe::initialiseIOQueue()
+bool Drivers::IO::NVMe::initialiseIOQueue()
 {
     Result<uint64_t> allocationResult = pmm_G->allocFrame();
     if (!allocationResult && allocationResult.error() == Error::OUT_OF_MEMORY)
@@ -611,23 +611,23 @@ bool Driver::IO::NVMe::initialiseIOQueue()
 
 // Now the actual API ~everyone~ will use
 
-uint64_t Driver::IO::NVMe::API::getTotalSectors()
+uint64_t Drivers::IO::NVMe::API::getTotalSectors()
 {
     return totalSectors;
 }
 
-uint64_t Driver::IO::NVMe::API::getSectorSize()
+uint64_t Drivers::IO::NVMe::API::getSectorSize()
 {
     return sectorSize;
 }
 
-uint64_t Driver::IO::NVMe::API::getUsableSectors()
+uint64_t Drivers::IO::NVMe::API::getUsableSectors()
 {
     return usableSectors;
 }
 
 // Make sure the page you give is physical and zeroed out!!!
-bool Driver::IO::NVMe::API::readSectors(uint64_t sectorStart, uint64_t sectorCount, uint64_t bufferPhysical)
+bool Drivers::IO::NVMe::API::readSectors(uint64_t sectorStart, uint64_t sectorCount, uint64_t bufferPhysical)
 {
     SubmissionQueueEntry sqEntry =
     {
@@ -647,7 +647,7 @@ bool Driver::IO::NVMe::API::readSectors(uint64_t sectorStart, uint64_t sectorCou
         .CDW15     = 0x00
     };
 
-    Driver::IO::NVMe::submitIOCommand(&sqEntry);
+    Drivers::IO::NVMe::submitIOCommand(&sqEntry);
     if (!pollIOCommandCompletion()) return false;
     return true;
 }
@@ -661,7 +661,7 @@ bool Driver::IO::NVMe::API::readSectors(uint64_t sectorStart, uint64_t sectorCou
 // and not generic strings which contain the string being searched for
 
 // Make sure the page you give is physical and zeroed out!!!
-bool Driver::IO::NVMe::API::writeSectors(uint64_t sectorStart, uint64_t sectorCount, uint64_t bufferPhysical)
+bool Drivers::IO::NVMe::API::writeSectors(uint64_t sectorStart, uint64_t sectorCount, uint64_t bufferPhysical)
 {
     SubmissionQueueEntry sqEntry =
     {
@@ -681,12 +681,12 @@ bool Driver::IO::NVMe::API::writeSectors(uint64_t sectorStart, uint64_t sectorCo
         .CDW15     = 0x00
     };
 
-    Driver::IO::NVMe::submitIOCommand(&sqEntry);
+    Drivers::IO::NVMe::submitIOCommand(&sqEntry);
     if (!pollIOCommandCompletion()) return false;
     return true;
 }
 
-bool Driver::IO::NVMe::API::zeroOutSectors(uint64_t sectorStart, uint64_t sectorCount)
+bool Drivers::IO::NVMe::API::zeroOutSectors(uint64_t sectorStart, uint64_t sectorCount)
 {
     Result<uint64_t> zeroBuffer = pmm_G->allocFrame();
     if (!zeroBuffer && zeroBuffer.error() == Error::OUT_OF_MEMORY) 
@@ -706,7 +706,7 @@ bool Driver::IO::NVMe::API::zeroOutSectors(uint64_t sectorStart, uint64_t sector
     vmm_G->mapPage(zeroBufferVirtual, zeroBuffer.value(), PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
 
     Libc::Memory::kmemset((void*)zeroBufferVirtual, 0, 4096);
-    if (!Driver::IO::NVMe::API::writeSectors(sectorStart, sectorCount, zeroBuffer.value()))
+    if (!Drivers::IO::NVMe::API::writeSectors(sectorStart, sectorCount, zeroBuffer.value()))
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
         ::TTY::putString("Unknown error while writing sectors to disk!\n", TTY::Color::WHITE);
@@ -718,7 +718,7 @@ bool Driver::IO::NVMe::API::zeroOutSectors(uint64_t sectorStart, uint64_t sector
     return true;
 }
 
-bool Driver::IO::NVMe::Test::testRound()
+bool Drivers::IO::NVMe::Test::testRound()
 {
     Result<uint64_t> commonBuffer = pmm_G->allocFrame();
     if (!commonBuffer && commonBuffer.error() == Error::OUT_OF_MEMORY) 
@@ -745,7 +745,7 @@ bool Driver::IO::NVMe::Test::testRound()
     vbuf[4] = 'o';
 
     // ::TTY::putString("[TEST] Before write\n", TTY::Color::WHITE);
-    if(!Driver::IO::NVMe::API::writeSectors(0, 1, commonBuffer.value()))
+    if(!Drivers::IO::NVMe::API::writeSectors(0, 1, commonBuffer.value()))
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
         ::TTY::putString("Unknown error while writing sectors to disk!\n", TTY::Color::WHITE);
@@ -774,7 +774,7 @@ bool Driver::IO::NVMe::Test::testRound()
     uint8_t* vbuf2 = reinterpret_cast<uint8_t*>(virtualBuffer2);
 
 
-    if (!Driver::IO::NVMe::API::readSectors(0, 1, commonBuffer2.value()))
+    if (!Drivers::IO::NVMe::API::readSectors(0, 1, commonBuffer2.value()))
     {
         ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
         ::TTY::putString("Error while reading sectors from disk!\n", TTY::Color::WHITE);

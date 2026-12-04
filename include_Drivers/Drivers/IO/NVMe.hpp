@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-namespace Driver::IO::NVMe
+namespace Drivers::IO::NVMe
 {
     struct __attribute__((packed)) SubmissionQueueEntry
     {

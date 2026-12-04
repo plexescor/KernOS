@@ -1,5 +1,6 @@
 #include "Drivers/Filesystem/KoreFS.hpp"
 #include "Filesystem/VirtualFilesystem.hpp"
+#include "Kernel/Prelude.hpp"
 #include "Type/KVector.hpp"
 #include "Type/Result.hpp"
 #include "Memory/VirtualMemoryManager.hpp"
@@ -133,8 +134,8 @@ bool Drivers::Filesystem::KoreFS::writeDriveHeader()
     TTY::putString("[INIT] ", TTY::Color::CYAN);
     TTY::putString("Drive header doesnt exist, writing it...\n", TTY::Color::WHITE);
 
-    uint64_t totalSectors = Driver::IO::NVMe::API::getTotalSectors();
-    uint64_t sectorSize = Driver::IO::NVMe::API::getSectorSize();
+    uint64_t totalSectors = Drivers::IO::NVMe::API::getTotalSectors();
+    uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
 
     // Reserve some sectors for our freeRegion tracking
     // Worst case is totalSectors / 2 + 1 entries to be stored (extreme fragmentation that is)
@@ -194,9 +195,36 @@ bool Drivers::Filesystem::KoreFS::writeDriveHeader()
 
     Libc::Memory::kmemcpy((void*)bufferVirtual, (void*)&header, sizeof(header));
 
-    Driver::IO::NVMe::API::writeSectors(2048, 1, buffer.value());
+    Drivers::IO::NVMe::API::writeSectors(2048, 1, buffer.value());
     
     Drivers::Filesystem::KoreFS::writeFreeRegion(&freeRegion, 2048);
+
+    Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
+
+    // Now write FileMetadataHeader of root folder "/"
+    FileMetadataHeader metadataHeader = 
+    {
+        .magic = { 'K', 'O', 'R', 'E', 'F', 'I', 'L', 'E'},
+        .name = { '/' },
+        .sizeBytes = 0, // for folders
+        .sectorSpan = 0, // for folders,
+        .type = 1,
+        .flags = 0,
+        .dataOffset = 177,
+        .chunkCount = 0,
+        .chunkSectorStart = {},
+        .chunkSectorSpan = {}
+    };
+
+    Result<uint64_t> result = serializeFileMetadataHeader(metadataHeader, rootFolderHeaderStart);
+    if (!result)
+    {
+        TTY::putString("[FAIL] ", TTY::Color::RED);
+        TTY::putString("Unknown error while writing FileMetadataHeader of root folder to disk!\n", TTY::Color::WHITE);
+        return false;
+    }
+    TTY::putString("[ OK ] ", TTY::Color::GREEN);
+    TTY::putString("FileMetadataHeader of root foler \"/\" written successfully to disk!\n", TTY::Color::WHITE);
     pmm_G->freeFrame(buffer.value());
     vmm_G->unMapPage(bufferVirtual);
     return true;
@@ -205,7 +233,7 @@ bool Drivers::Filesystem::KoreFS::writeDriveHeader()
 bool Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64_t driveHeaderStart)
 {
     uint64_t offset = driveHeaderStart + 1;
-    uint64_t sectorSize = Driver::IO::NVMe::API::getSectorSize();
+    uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
     uint64_t entriesPerSector = sectorSize / sizeof(FreeRegion);
 
     Result<DriveHeader> driveHeader = readDriveheader();
@@ -236,7 +264,7 @@ bool Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64
     for (uint64_t currentSector = 0; currentSector < driveHeader.value().reservedRegionSpan; currentSector++)
     {
         Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
-        if (!Driver::IO::NVMe::API::readSectors(offset + currentSector, 1, buffer.value()))
+        if (!Drivers::IO::NVMe::API::readSectors(offset + currentSector, 1, buffer.value()))
         {
             ::TTY::putString("[FAIL] ", TTY::Color::RED);
             ::TTY::putString("Unknown error while reading sectors from disk!\n", TTY::Color::WHITE);
@@ -253,7 +281,7 @@ bool Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64
             {
                 regions[i] = *freeRegion;
 
-                if (!Driver::IO::NVMe::API::writeSectors(offset + currentSector, 1, buffer.value()))
+                if (!Drivers::IO::NVMe::API::writeSectors(offset + currentSector, 1, buffer.value()))
                 {
                     ::TTY::putString("[FAIL] ", TTY::Color::RED);
                     ::TTY::putString("Unknown error while writing sectors to disk!\n", TTY::Color::WHITE);
@@ -296,7 +324,7 @@ Result<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::KoreFS::re
     Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
 
     // Now read the sectors from the drive
-    if (!Driver::IO::NVMe::API::readSectors(2048, 1, buffer.value()))
+    if (!Drivers::IO::NVMe::API::readSectors(2048, 1, buffer.value()))
     {
         ::TTY::putString("[FAIL] ", TTY::Color::RED);
         ::TTY::putString("Unknown error while reading sectors from disk!\n", TTY::Color::WHITE);
@@ -336,6 +364,117 @@ KVector<KString> Drivers::Filesystem::KoreFS::splitPath(KString path, char delim
     if (!wordBuffer.isEmpty())
         entries.push(wordBuffer);
     return entries;
+}
+
+Result<uint64_t> Drivers::Filesystem::KoreFS::serializeFileMetadataHeader(const FileMetadataHeader& header, uint64_t targetLBA)
+{
+    Result<uint64_t> buffer = pmm_G->allocFrame();
+    if (!buffer && buffer.error() == Error::OUT_OF_MEMORY)
+    {
+        kpanic("OOM during allocating frame!");
+    }
+    else if (!buffer)
+    {
+        kpanic("Unknown error during allocating frame!");
+    }
+    uint64_t physicalAddress = buffer.value();
+    uint64_t virtualAddress = vmm_G->physicalToVirtual(physicalAddress);
+    vmm_G->mapPage(virtualAddress, physicalAddress, PAGE_PRESENT | PAGE_NX | PAGE_WRITABLE);
+    Libc::Memory::kmemset((void*)virtualAddress, 0, 4096);
+
+    uint8_t* cursor = reinterpret_cast<uint8_t*>(virtualAddress);
+
+    Libc::Memory::kmemcpy((void*)cursor, (void*)header.magic, sizeof(header.magic));
+    cursor += sizeof(header.magic);
+    Libc::Memory::kmemcpy((void*)cursor, (void*)header.name, sizeof(header.name));
+    cursor += sizeof(header.name);
+    Libc::Memory::kmemcpy((void*)cursor, (void*)&header.sizeBytes, sizeof(header.sizeBytes));
+    cursor += sizeof(header.sizeBytes);
+    Libc::Memory::kmemcpy((void*)cursor, (void*)&header.sectorSpan, sizeof(header.sectorSpan));
+    cursor += sizeof(header.sectorSpan);
+    Libc::Memory::kmemcpy((void*)cursor, (void*)&header.type, sizeof(header.type));
+    cursor += sizeof(header.type);
+    Libc::Memory::kmemcpy((void*)cursor, (void*)&header.flags, sizeof(header.flags));
+    cursor += sizeof(header.flags);
+    Libc::Memory::kmemcpy((void*)cursor, (void*)&header.dataOffset, sizeof(header.dataOffset));
+    cursor += sizeof(header.dataOffset);
+    Libc::Memory::kmemcpy((void*)cursor, (void*)&header.chunkCount, sizeof(header.chunkCount));
+    cursor += sizeof(header.chunkCount);
+
+    for (uint64_t i = 0; i < header.chunkCount; i++)
+    {
+        Libc::Memory::kmemcpy((void*)cursor, (void*)&header.chunkSectorStart[i], sizeof(uint64_t));
+        cursor += sizeof(uint64_t);
+        Libc::Memory::kmemcpy((void*)cursor, (void*)&header.chunkSectorSpan[i], sizeof(uint64_t));
+        cursor += sizeof(uint64_t);
+    }
+
+    uint64_t serializedSize = 177 + (header.chunkCount * 16);
+    uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
+    uint64_t sectorsNeeded = (serializedSize + sectorSize - 1) / sectorSize;
+
+    if (!Drivers::IO::NVMe::API::writeSectors(targetLBA, sectorsNeeded, physicalAddress))
+    {
+        pmm_G->freeFrame(physicalAddress);
+        vmm_G->unMapPage(virtualAddress);
+        return Error::UNKNOWN_ERROR;
+    }
+
+    pmm_G->freeFrame(physicalAddress);
+    vmm_G->unMapPage(virtualAddress);
+    return targetLBA;
+}
+
+Result<Drivers::Filesystem::KoreFS::FileMetadataHeader> Drivers::Filesystem::KoreFS::deserializeFileMetadataHeader(uint64_t targetLBA)
+{
+    Result<uint64_t> buffer = pmm_G->allocFrame();
+    if (!buffer && buffer.error() == Error::OUT_OF_MEMORY)
+    {
+        kpanic("OOM during allocating frame!");
+    }
+    else if (!buffer)
+    {
+        kpanic("Unknown error during allocating frame!");
+    }
+    uint64_t physicalAddress = buffer.value();
+    uint64_t virtualAddress = vmm_G->physicalToVirtual(physicalAddress);
+    vmm_G->mapPage(virtualAddress, physicalAddress, PAGE_PRESENT | PAGE_NX | PAGE_WRITABLE);
+    Libc::Memory::kmemset((void*)virtualAddress, 0, 4096);
+
+    uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
+    uint64_t worstCaseSectors = (2225 + sectorSize - 1) / sectorSize;
+
+    if (!Drivers::IO::NVMe::API::readSectors(targetLBA, worstCaseSectors, physicalAddress))
+    {
+        pmm_G->freeFrame(physicalAddress);
+        vmm_G->unMapPage(virtualAddress);
+        return Error::UNKNOWN_ERROR;
+    }
+
+    FileMetadataHeader header = {};
+    uint8_t* cursor = (uint8_t*)virtualAddress;
+
+    Libc::Memory::kmemcpy(header.magic,          cursor, 8);   cursor += 8;
+    Libc::Memory::kmemcpy(header.name,           cursor, 128); cursor += 128;
+    Libc::Memory::kmemcpy(&header.sizeBytes,     cursor, 8);   cursor += 8;
+    Libc::Memory::kmemcpy(&header.sectorSpan,    cursor, 8);   cursor += 8;
+    Libc::Memory::kmemcpy(&header.type,          cursor, 1);   cursor += 1;
+    Libc::Memory::kmemcpy(&header.flags,         cursor, 8);   cursor += 8;
+    Libc::Memory::kmemcpy(&header.dataOffset,    cursor, 8);   cursor += 8;
+    Libc::Memory::kmemcpy(&header.chunkCount,    cursor, 8);   cursor += 8;
+
+    if (header.chunkCount > MAX_CHUNKS)
+        kpanic("Corrupt FileMetadataHeader: chunkCount exceeds MAX_CHUNKS!");
+
+    for (uint64_t i = 0; i < header.chunkCount; i++)
+    {
+        Libc::Memory::kmemcpy(&header.chunkSectorStart[i], cursor, 8); cursor += 8;
+        Libc::Memory::kmemcpy(&header.chunkSectorSpan[i],  cursor, 8); cursor += 8;
+    }
+
+    pmm_G->freeFrame(physicalAddress);
+    vmm_G->unMapPage(virtualAddress);
+    return header;
 }
 
 bool Drivers::Filesystem::KoreFS::readFile(KString path, void* out, uint64_t size)

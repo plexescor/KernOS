@@ -51,10 +51,10 @@ namespace Drivers::Filesystem
             uint64_t sectorSpan; //rounded
             uint8_t type; // 0 = file, 1 = folder
             uint64_t flags;
+            uint64_t dataOffset;
             uint64_t chunkCount;
             uint64_t chunkSectorStart[MAX_CHUNKS];
             uint64_t chunkSectorSpan[MAX_CHUNKS];
-            uint64_t dataOffset;
         };
 
         // constexpr char MAGIC_BYTE[8] = {'K', 'O', 'R', 'E', 'F', 'S', ' ', ' '};
@@ -66,8 +66,11 @@ namespace Drivers::Filesystem
         bool writeDriveHeader();
         Result<DriveHeader> readDriveheader();
 
-        // now actual io
+        // some utility
         KVector<KString> splitPath(KString path, char delimeter); // single char delim is fine for now
+        Result<uint64_t> serializeFileMetadataHeader(const FileMetadataHeader& header, uint64_t targetLBA);
+        Result<FileMetadataHeader> deserializeFileMetadataHeader(uint64_t targetLBA);
+        // actual io
         bool readFile(KString path, void* out, uint64_t size);
         bool writeFile(KString path, const void* in, uint64_t size);
         bool deleteFile(KString path);
