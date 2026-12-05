@@ -4,7 +4,7 @@
 // Global scope is fine for these objects etc
 
 //vision: Result<T, error> , result.isOk() and result.value and result.error and if (!result)
-
+[[noreturn]] void kpanic(const char* msg);
 // TODO, do move or some other way when someone does Result.value()
 enum class Error : uint64_t
 {
@@ -13,6 +13,9 @@ enum class Error : uint64_t
     FILE_NOT_FOUND = 2,
     OUT_OF_MEMORY = 3,
     OUT_OF_RANGE = 4,
+    OBJECT_NOT_FOUND = 5,
+    OBJECT_ALREADY_EXISTS = 6,
+    DATA_STRUCTURE_EMPTY = 7,
     UNKNOWN_ERROR = 67
 };
 
@@ -37,6 +40,28 @@ struct [[nodiscard]] Result
         }
         Error error() const { return error_Internal; }
         explicit operator bool() const { return isOk(); } // use explicit so it doesnt auto convert to bool out of context
+};
+
+template <typename T>
+struct [[nodiscard]] Result<T&>
+{
+    private:
+        Error error_Internal;
+        T* value_Internal;
+        bool isValueValid = false;
+
+    public:
+        Result(T& val) : error_Internal(Error::NONE), value_Internal(&val), isValueValid(true) {};
+        Result(Error err): error_Internal(err), value_Internal(nullptr), isValueValid(false) {};
+
+        bool isOk() const { return error_Internal == Error::NONE; }
+        T& value() const 
+        {
+            if (!isValueValid) kpanic("value() called on a Result<Error>"); 
+            return *value_Internal; 
+        }
+        Error error() const { return error_Internal; }
+        explicit operator bool() const { return isOk(); }
 };
 
 // TODO we need special case for void

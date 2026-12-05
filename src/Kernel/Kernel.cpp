@@ -18,6 +18,8 @@
 #include "Drivers/IO/NVMe.hpp"
 #include "Drivers/Filesystem/KoreFS.hpp"
 
+#include "Type/KMap.hpp"
+
 using ConstructorFunc = void (*)();
 
 extern "C" ConstructorFunc __init_array_start[];
@@ -289,6 +291,36 @@ extern "C" void kernelMain()
 
     callGlobalConstructors(); // may need to mess with initialisation order
     
+    KMap<KString, uint64_t> testMap;
+
+testMap.insert("hello", 42);
+testMap.insert("world", 100);
+
+// operator[] get
+TTY::putString("[TEST] KMap [] get hello: ", TTY::Color::CYAN);
+TTY::putString(uint64ToString(testMap["hello"]) + "\n", TTY::Color::YELLOW);
+
+// operator[] insert/upsert
+testMap["newkey"] = 999;
+TTY::putString("[TEST] KMap [] insert newkey: ", TTY::Color::CYAN);
+TTY::putString(uint64ToString(testMap["newkey"]) + "\n", TTY::Color::YELLOW);
+
+// get via Result
+Result<uint64_t&> val = testMap.get("world");
+if (val)
+{
+    TTY::putString("[TEST] KMap get world: ", TTY::Color::CYAN);
+    TTY::putString(uint64ToString(val.value()) + "\n", TTY::Color::YELLOW);
+}
+
+// remove
+testMap.remove("hello");
+Result<uint64_t&> removed = testMap.get("hello");
+if (!removed)
+{
+    TTY::putString("[TEST] KMap remove works!\n", TTY::Color::LIME);
+}
+
     while (true)
     {
         Commander::handleCommander();

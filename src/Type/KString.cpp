@@ -9,6 +9,11 @@ bool KString::operator==(const char* other) const
     return Libc::String::kstrcmp(toCString(), other) == 0;
 }
 
+bool KString::operator==(const KString& other) const
+{
+    return *this == other.toCString();
+}
+
 KString& KString::operator=(const char* other)
 {
     if (this->characterBuffer == other) return *this;

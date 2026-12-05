@@ -124,13 +124,13 @@ KoreFS is a custom filesystem specifically designed for KernOS.
 - If there are no chunks (chunkCount == 0) then we just read the data at the offset, no need to deserialize anything.
 - These two functions are backbone for reading and writing, if you didnt guess even with plenty of time.
 
-## Folders
+## Folders - note this section is outdated
 
 - Folders are just files which happen to be special (type == 1 in the `FileMetadataHeader`) and they have children btw.
 - When you go to the `dataOffset` of a folder header, you come at `FolderDataHeader` which contains:
   ```C++
   uint64_t childCount; // Read the name of the variable
-  uint64_t childHeaderSector[]; // Contains many LBAs to "FileMetadataHeader"s
+  KMap<KString, uint64_t> children; // Contains many LBAs to "FileMetadataHeader"s
   ```
 - The field `childHeaderSector` contains LBAs to `FileMetadataHeader`s and they are sorted by name lexicographically (Because binary search optimisation)
 - As said earlier, Path traversals use Binary Search to find by specific paths/files/folders by name.

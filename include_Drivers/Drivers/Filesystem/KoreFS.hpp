@@ -4,7 +4,7 @@
 #include "Type/KString.hpp"
 #include "Type/Result.hpp"
 #include "Type/KVector.hpp"
-
+#include "Type/KMap.hpp"
 #include <cstdint>
 #include <optional>
 
@@ -55,6 +55,12 @@ namespace Drivers::Filesystem
             uint64_t chunkCount;
             uint64_t chunkSectorStart[MAX_CHUNKS];
             uint64_t chunkSectorSpan[MAX_CHUNKS];
+        };
+
+        struct __attribute__((packed)) FolderDataHeader
+        {
+            uint64_t childCount; // Read the name of the variable
+            KMap<KString, uint64_t> children; // Contains many LBAs to "FileMetadataHeader"s
         };
 
         // constexpr char MAGIC_BYTE[8] = {'K', 'O', 'R', 'E', 'F', 'S', ' ', ' '};

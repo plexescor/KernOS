@@ -5,6 +5,7 @@ class KString
 {
     public:
         bool operator==(const char* other) const;
+        bool operator==(const KString& other) const;
         KString& operator+=(char other);
         KString& operator=(const char* other);
         KString& operator=(const KString& other);
