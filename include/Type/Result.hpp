@@ -1,4 +1,5 @@
 #pragma once
+#include "Kernel/Prelude.hpp"
 #include <cstdint>
 // Global scope is fine for these objects etc
 
@@ -22,13 +23,18 @@ struct [[nodiscard]] Result
     private: 
         Error error_Internal;
         T value_Internal;
+        bool isValueValid = false;
 
     public:
-        Result(T val) : error_Internal(Error::NONE), value_Internal(val) {}; // happy case (success)
-        Result(Error err): error_Internal(err), value_Internal{} {}; // if theres an error
+        Result(T val) : error_Internal(Error::NONE), value_Internal(val), isValueValid(true) {}; // happy case (success)
+        Result(Error err): error_Internal(err), value_Internal{}, isValueValid(false) {}; // if theres an error
 
         bool isOk() const { return error_Internal == Error::NONE; }
-        T value() const { return value_Internal; }
+        T value() const 
+        {
+            if (!isValueValid) kpanic("value() called on a Result<Error>"); 
+            return value_Internal; 
+        }
         Error error() const { return error_Internal; }
         explicit operator bool() const { return isOk(); } // use explicit so it doesnt auto convert to bool out of context
 };
