@@ -148,7 +148,7 @@ KoreFS is a custom filesystem specifically designed for KernOS.
 - Always use ceil so nothing is trucated.
 
 ## Now the limiations and issues and Future work
-
+NOTE: LIMITATIONS DONT MEAN THESE WONT BE IMPLEMENTED. They will be implemented but in future
 - No crash safety, the filesystem can be corrupted during a powerloss while writing. COW will help mitigate this but its currently overkill in this early stage.
 - No permissions, though uint64_t flags exist, but we can always modify the struct however as much as we want before v1.0.
 - No timestamps.

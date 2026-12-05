@@ -3,7 +3,7 @@
 #include <cstdint>
 #include "Kernel/Prelude.hpp"
 #include "Libc/Memory.hpp"
-#include "Libc/Result.hpp"
+#include "Type/Result.hpp"
 #include "Utility/Utility.hpp"
 
 template<typename T>
