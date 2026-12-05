@@ -91,12 +91,8 @@ void Commander::printFetch()
     char cpuName[49];
     getCPUBrand(cpuName);
 
-    // Convert bytes & 4KB pages to MiB
     uint64_t totalMB = pmm_G ? (pmm_G->totalUsable / (1024 * 1024)) : 0;
     uint64_t usedMB  = pmm_G ? ((pmm_G->usedPages * 4096) / (1024 * 1024)) : 0;
-
-    char usedBuf[21];
-    char totalBuf[21];
 
     TTY::putString("\n", TTY::Color::WHITE);
 
@@ -106,18 +102,22 @@ void Commander::printFetch()
     TTY::putString("KernOS x86_64\n", TTY::Color::WHITE);
 
     TTY::putString("  | ' // _ \\ '__| '_ \\ | | | \\___ \\   ", TTY::Color::CYAN);
+    TTY::putString("Kernel: ", TTY::Color::YELLOW);
+    TTY::putString("Kernel Kernel\n", TTY::Color::WHITE);
+
+    TTY::putString("  | . \\  __/ |  | | | || |_| |___) |  ", TTY::Color::CYAN);
     TTY::putString("CPU:    ", TTY::Color::YELLOW);
     TTY::putString(cpuName, TTY::Color::WHITE);
     TTY::putString("\n", TTY::Color::WHITE);
 
-    TTY::putString("  | . \\  __/ |  | | | || |_| |___) |  ", TTY::Color::CYAN);
+    TTY::putString("  |_|\\_\\___|_|  |_| |_| \\___/|____/   ", TTY::Color::CYAN);
     TTY::putString("Memory: ", TTY::Color::YELLOW);
     TTY::putString(uint64ToString(usedMB), TTY::Color::WHITE);
     TTY::putString(" MiB / ", TTY::Color::WHITE);
     TTY::putString(uint64ToString(totalMB), TTY::Color::WHITE);
     TTY::putString(" MiB\n", TTY::Color::WHITE);
 
-    TTY::putString("  |_|\\_\\___|_|  |_| |_| \\___/|____/   ", TTY::Color::CYAN);
+    TTY::putString("                                      ", TTY::Color::CYAN);
     TTY::putString("Disk:   ", TTY::Color::YELLOW);
     TTY::putString("NVMe / KoreFS\n", TTY::Color::WHITE);
 
@@ -136,6 +136,7 @@ void Commander::printFetch()
     TTY::putString(" ", TTY::Color::WHITE);
     TTY::putString(bootloaderVer, TTY::Color::WHITE);
     TTY::putString("\n", TTY::Color::WHITE);
+
     TTY::putString("                                      ", TTY::Color::CYAN);
     TTY::putString("Build:  ", TTY::Color::YELLOW);
     TTY::putString(__DATE__ " " __TIME__ "\n", TTY::Color::WHITE);

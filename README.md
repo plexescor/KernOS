@@ -6,6 +6,10 @@ A from-scratch x86-64 operating system written in C++23 and NASM. No Linux base,
 
 The goal is a modern, clean-slate OS with no legacy baggage. No 40 years of POSIX duct tape, no backwards compatibility constraints from 1978. Every design decision is made knowing what we know in 2026.
 
+## Kernel
+
+KernOS runs on custom Kernel, **Kernel Kernel** written from scratch in C++23 and NASM.
+
 ## Status
 
 Early kernel development. Currently boots via Limine on UEFI, runs in QEMU, and accepts keyboard input(Doesn't print anything..yet).
