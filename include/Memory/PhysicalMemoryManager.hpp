@@ -8,7 +8,9 @@ class PhysicalMemoryManager
         PhysicalMemoryManager();
         ~PhysicalMemoryManager() = default;
         Result<uint64_t> allocFrame();
+        Result<uint64_t> allocFrames(uint64_t count);
         void freeFrame(uint64_t address);
+        void freeFrames(uint64_t address, uint64_t count);
         struct limine_hhdm_response* getHDDM();
         struct limine_memmap_response* getMemoryMap_Limine();
     private:

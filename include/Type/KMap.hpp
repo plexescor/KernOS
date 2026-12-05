@@ -10,7 +10,7 @@
 template<typename K, typename V>
 class KMap
 {
-    private:
+    public:
         struct Entry
         {
             K key;
@@ -43,6 +43,13 @@ class KMap
             return *this;
         }
 
+        KMap<K, V>& operator=(KMap<K, V>&& other) noexcept
+        {
+            if (this == &other) return *this;
+            this->entries = Utility::kmove(other.entries);
+            return *this;
+        }
+
         ~KMap() = default;
 
         V& operator[](const K& key)
@@ -71,7 +78,6 @@ class KMap
             return Error::OBJECT_NOT_FOUND;
         }
 
-    private:
         Result<Entry&> getEntry(const K& key)
         {
             for (uint64_t i = 0; i < entries.getSize(); i++)
@@ -82,7 +88,13 @@ class KMap
             return Error::OBJECT_NOT_FOUND;
         }
 
-    public:
+        // return a const ref so it doesnt modify it
+        Result<const KVector<Entry>&> getEntries() const
+        {
+            if (entries.isEmpty()) return Error::DATA_STRUCTURE_EMPTY;
+            return entries;
+        }
+
         bool contains(const K& key)
         {
             if (get(key)) return true;

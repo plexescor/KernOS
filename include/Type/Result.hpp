@@ -16,6 +16,8 @@ enum class Error : uint64_t
     OBJECT_NOT_FOUND = 5,
     OBJECT_ALREADY_EXISTS = 6,
     DATA_STRUCTURE_EMPTY = 7,
+    DISK_WRITE_ERROR = 8,
+    DISK_READ_ERROR = 9,
     UNKNOWN_ERROR = 67
 };
 

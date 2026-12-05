@@ -290,36 +290,48 @@ extern "C" void kernelMain()
     TTY::putString("Welcome to KernOS! Try typing...\n", TTY::Color::WHITE);
 
     callGlobalConstructors(); // may need to mess with initialisation order
-    
-    KMap<KString, uint64_t> testMap;
+    // Test serializeFolderDataHeader
+    Drivers::Filesystem::KoreFS::FolderDataHeader testFolder;
+    testFolder.childCount = 2;
+    testFolder.children.insert("documents", 500);
+    testFolder.children.insert("pictures", 600);
 
-testMap.insert("hello", 42);
-testMap.insert("world", 100);
+    Result<uint64_t> serializeResult = Drivers::Filesystem::KoreFS::serializeFolderDataHeader(testFolder, 5000);
+    if (!serializeResult)
+    {
+        TTY::putString("[FAIL] FolderDataHeader serialization failed!\n", TTY::Color::RED);
+    }
+    else
+    {
+        TTY::putString("[TEST] FolderDataHeader serialized to LBA: ", TTY::Color::CYAN);
+        TTY::putString(uint64ToString(serializeResult.value()) + "\n", TTY::Color::YELLOW);
+    }
 
-// operator[] get
-TTY::putString("[TEST] KMap [] get hello: ", TTY::Color::CYAN);
-TTY::putString(uint64ToString(testMap["hello"]) + "\n", TTY::Color::YELLOW);
+    // Test deserializeFolderDataHeader
+    Result<Drivers::Filesystem::KoreFS::FolderDataHeader> deserializeResult = Drivers::Filesystem::KoreFS::deserializeFolderDataHeader(5000);
+    if (!deserializeResult)
+    {
+        TTY::putString("[FAIL] FolderDataHeader deserialization failed!\n", TTY::Color::RED);
+    }
+    else
+    {
+        TTY::putString("[TEST] FolderDataHeader deserialized childCount: ", TTY::Color::CYAN);
+        TTY::putString(uint64ToString(deserializeResult.value().childCount) + "\n", TTY::Color::YELLOW);
 
-// operator[] insert/upsert
-testMap["newkey"] = 999;
-TTY::putString("[TEST] KMap [] insert newkey: ", TTY::Color::CYAN);
-TTY::putString(uint64ToString(testMap["newkey"]) + "\n", TTY::Color::YELLOW);
+        Result<uint64_t&> doc = deserializeResult.value().children.get("documents");
+        if (doc)
+        {
+            TTY::putString("[TEST] documents LBA: ", TTY::Color::CYAN);
+            TTY::putString(uint64ToString(doc.value()) + "\n", TTY::Color::YELLOW);
+        }
 
-// get via Result
-Result<uint64_t&> val = testMap.get("world");
-if (val)
-{
-    TTY::putString("[TEST] KMap get world: ", TTY::Color::CYAN);
-    TTY::putString(uint64ToString(val.value()) + "\n", TTY::Color::YELLOW);
-}
-
-// remove
-testMap.remove("hello");
-Result<uint64_t&> removed = testMap.get("hello");
-if (!removed)
-{
-    TTY::putString("[TEST] KMap remove works!\n", TTY::Color::LIME);
-}
+        Result<uint64_t&> pic = deserializeResult.value().children.get("pictures");
+        if (pic)
+        {
+            TTY::putString("[TEST] pictures LBA: ", TTY::Color::CYAN);
+            TTY::putString(uint64ToString(pic.value()) + "\n", TTY::Color::YELLOW);
+        }
+    }
 
     while (true)
     {

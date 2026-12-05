@@ -169,6 +169,51 @@ Result<uint64_t> PhysicalMemoryManager::allocFrame()
     return Error::OUT_OF_MEMORY; // OOM
 }
 
+// Returns the start address of the contiguous pages
+Result<uint64_t> PhysicalMemoryManager::allocFrames(uint64_t count)
+{
+    // make sure to manually multiple PAGE_SIZE when we return the start
+    uint64_t contiguous = 0;
+    uint64_t start = 0;
+
+    for (uint64_t byte = 0; byte < bitmapBytes; byte++)
+    {
+        // If all bits are occupied continue
+        if (bitmap[byte] == 0xFF)
+        {
+            contiguous = 0;
+            continue;
+        }
+
+        for (uint64_t bit = 0; bit < 8; bit++)
+        {
+            // If found 0 at a bit, mark it as used
+            if (!(bitmap[byte] & (1 << bit)))
+            {
+                if (contiguous == 0) start = byte * 8 + bit;
+                contiguous++;
+
+                if (contiguous == count)
+                {
+                    // mark all as used
+                    for (uint64_t i = start; i < start + count; i++)
+                    {
+                        bitmap[i / 8] |= (1 << (i % 8));
+                        freePages--;
+                        usedPages++;
+                    }
+                    return start * PAGE_SIZE;
+                }
+            }
+            else 
+            {
+                contiguous = 0;
+            }
+        }
+    }
+    return Error::OUT_OF_MEMORY;
+}
+
 // Frees a page given its physical address
 void PhysicalMemoryManager::freeFrame(uint64_t address)
 {
@@ -185,4 +230,12 @@ void PhysicalMemoryManager::freeFrame(uint64_t address)
     bitmap[byte] &= ~(1 << bit);
     this->usedPages--;
     this->freePages++;
+}
+
+void PhysicalMemoryManager::freeFrames(uint64_t address, uint64_t count)
+{
+    for (uint64_t i = 0; i < count; i++)
+    {
+        freeFrame(address + i * 4096);
+    }
 }

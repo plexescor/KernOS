@@ -629,6 +629,34 @@ uint64_t Drivers::IO::NVMe::API::getUsableSectors()
 // Make sure the page you give is physical and zeroed out!!!
 bool Drivers::IO::NVMe::API::readSectors(uint64_t sectorStart, uint64_t sectorCount, uint64_t bufferPhysical)
 {
+    uint64_t PRP2 = 0;
+    uint64_t pagesNeeded = (sectorCount * sectorSize + 4095) / 4096;
+
+    if (pagesNeeded == 2)
+    {
+        PRP2 = bufferPhysical + 4096;
+    }
+    else if (pagesNeeded > 2)
+    {
+        // allocate a page for the PRP list
+        Result<uint64_t> prpListFrame = pmm_G->allocFrame();
+        if (!prpListFrame) return false;
+
+        uint64_t prpListPhys = prpListFrame.value();
+        uint64_t prpListVirt = vmm_G->physicalToVirtual(prpListPhys);
+        vmm_G->mapPage(prpListVirt, prpListPhys, PAGE_PRESENT | PAGE_WRITABLE | PAGE_NX);
+
+        uint64_t* prpList = reinterpret_cast<uint64_t*>(prpListVirt);
+
+        // PRP list contains pages 2..N (page 0 is PRP1, page 1 onwards go in list)
+        for (uint64_t i = 1; i < pagesNeeded; i++)
+        {
+            prpList[i - 1] = bufferPhysical + i * 4096;
+        }
+
+        PRP2 = prpListPhys;
+    }
+
     SubmissionQueueEntry sqEntry =
     {
         .opcode    = 0x02, // Read
@@ -638,7 +666,7 @@ bool Drivers::IO::NVMe::API::readSectors(uint64_t sectorStart, uint64_t sectorCo
         .reserved  = 0x00,
         .MPTR      = 0x00,
         .PRP1      = bufferPhysical,
-        .PRP2      = 0x00,
+        .PRP2      = PRP2,
         .CDW10     = (uint32_t)(sectorStart & 0xFFFFFFFF),
         .CDW11     = (uint32_t)(sectorStart >> 32),
         .CDW12     = (uint32_t)(sectorCount - 1),
@@ -648,7 +676,21 @@ bool Drivers::IO::NVMe::API::readSectors(uint64_t sectorStart, uint64_t sectorCo
     };
 
     Drivers::IO::NVMe::submitIOCommand(&sqEntry);
-    if (!pollIOCommandCompletion()) return false;
+    if (!pollIOCommandCompletion())
+    {
+        if (pagesNeeded > 2)
+        {
+            pmm_G->freeFrame(PRP2);
+            vmm_G->unMapPage(vmm_G->physicalToVirtual(PRP2));//fancy shit but works
+        }
+        
+        return false;
+    }
+    if (pagesNeeded > 2)
+    {
+        pmm_G->freeFrame(PRP2);
+        vmm_G->unMapPage(vmm_G->physicalToVirtual(PRP2));//fancy shit but works
+    }
     return true;
 }
 
@@ -663,6 +705,34 @@ bool Drivers::IO::NVMe::API::readSectors(uint64_t sectorStart, uint64_t sectorCo
 // Make sure the page you give is physical and zeroed out!!!
 bool Drivers::IO::NVMe::API::writeSectors(uint64_t sectorStart, uint64_t sectorCount, uint64_t bufferPhysical)
 {
+    uint64_t PRP2 = 0;
+    uint64_t pagesNeeded = (sectorCount * sectorSize + 4095) / 4096;
+
+    if (pagesNeeded == 2)
+    {
+        PRP2 = bufferPhysical + 4096;
+    }
+    else if (pagesNeeded > 2)
+    {
+        // allocate a page for the PRP list
+        Result<uint64_t> prpListFrame = pmm_G->allocFrame();
+        if (!prpListFrame) return false;
+
+        uint64_t prpListPhys = prpListFrame.value();
+        uint64_t prpListVirt = vmm_G->physicalToVirtual(prpListPhys);
+        vmm_G->mapPage(prpListVirt, prpListPhys, PAGE_PRESENT | PAGE_WRITABLE | PAGE_NX);
+
+        uint64_t* prpList = reinterpret_cast<uint64_t*>(prpListVirt);
+
+        // PRP list contains pages 2..N (page 0 is PRP1, page 1 onwards go in list)
+        for (uint64_t i = 1; i < pagesNeeded; i++)
+        {
+            prpList[i - 1] = bufferPhysical + i * 4096;
+        }
+
+        PRP2 = prpListPhys;
+    }
+
     SubmissionQueueEntry sqEntry =
     {
         .opcode    = 0x01,// Write
@@ -672,7 +742,7 @@ bool Drivers::IO::NVMe::API::writeSectors(uint64_t sectorStart, uint64_t sectorC
         .reserved  = 0x00,
         .MPTR      = 0x00,
         .PRP1      = bufferPhysical,
-        .PRP2      = 0x00,
+        .PRP2      = PRP2,
         .CDW10     = (uint32_t)(sectorStart & 0xFFFFFFFF),
         .CDW11     = (uint32_t)(sectorStart >> 32),
         .CDW12     = (uint32_t)(sectorCount - 1),
@@ -682,7 +752,22 @@ bool Drivers::IO::NVMe::API::writeSectors(uint64_t sectorStart, uint64_t sectorC
     };
 
     Drivers::IO::NVMe::submitIOCommand(&sqEntry);
-    if (!pollIOCommandCompletion()) return false;
+    if (!pollIOCommandCompletion())
+    {
+        if (pagesNeeded > 2)
+        {
+            pmm_G->freeFrame(PRP2);
+            vmm_G->unMapPage(vmm_G->physicalToVirtual(PRP2));//fancy shit but works
+        }
+        
+        return false;
+    }
+    if (pagesNeeded > 2)
+    {
+        pmm_G->freeFrame(PRP2);
+        vmm_G->unMapPage(vmm_G->physicalToVirtual(PRP2));//fancy shit but works
+    }
+    
     return true;
 }
 

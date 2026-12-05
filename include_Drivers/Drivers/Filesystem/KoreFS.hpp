@@ -74,7 +74,9 @@ namespace Drivers::Filesystem
 
         // some utility
         KVector<KString> splitPath(const KString& path, char delimeter); // single char delim is fine for now
+        Result<uint64_t> serializeFolderDataHeader(const FolderDataHeader& header, uint64_t targetLBA);
         Result<uint64_t> serializeFileMetadataHeader(const FileMetadataHeader& header, uint64_t targetLBA);
+        Result<FolderDataHeader> deserializeFolderDataHeader(uint64_t targetLBA);
         Result<FileMetadataHeader> deserializeFileMetadataHeader(uint64_t targetLBA);
         // actual io
         bool readFile(KString path, void* out, uint64_t size);
