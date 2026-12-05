@@ -345,7 +345,7 @@ Result<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::KoreFS::re
 
 // TODO, add functions overloads for delimeter variants (such as KString, const char*)
 // single char delim is fine for now
-KVector<KString> Drivers::Filesystem::KoreFS::splitPath(KString path, char delimeter) 
+KVector<KString> Drivers::Filesystem::KoreFS::splitPath(const KString& path, char delimeter) 
 {
     KVector<KString> entries;
     KString wordBuffer = "";
@@ -358,7 +358,7 @@ KVector<KString> Drivers::Filesystem::KoreFS::splitPath(KString path, char delim
         }
         else 
         {
-            wordBuffer = wordBuffer + path[i];
+            wordBuffer += path[i];
         }
     }
     if (!wordBuffer.isEmpty())

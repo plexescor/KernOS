@@ -67,7 +67,7 @@ namespace Drivers::Filesystem
         Result<DriveHeader> readDriveheader();
 
         // some utility
-        KVector<KString> splitPath(KString path, char delimeter); // single char delim is fine for now
+        KVector<KString> splitPath(const KString& path, char delimeter); // single char delim is fine for now
         Result<uint64_t> serializeFileMetadataHeader(const FileMetadataHeader& header, uint64_t targetLBA);
         Result<FileMetadataHeader> deserializeFileMetadataHeader(uint64_t targetLBA);
         // actual io

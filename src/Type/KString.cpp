@@ -25,6 +25,9 @@ KString& KString::operator=(const char* other)
     return *this;
 }
 
+KString::KString(): characterBuffer(nullptr), length(0), totalAllocatedCapacity(0)
+{}
+
 KString::KString(const char* string): characterBuffer(nullptr), length(0), totalAllocatedCapacity(0)
 {
     // TODO, remove dual allocation because it fragments heap
@@ -95,6 +98,17 @@ KString& KString::operator=(const KString& other)
     return *this = other.toCString();
 }
 
+KString::KString(KString&& other) noexcept
+{
+    this->characterBuffer = other.characterBuffer;
+    this->length = other.length;
+    this->totalAllocatedCapacity = other.totalAllocatedCapacity;
+
+    other.characterBuffer = nullptr;
+    other.length = 0;
+    other.totalAllocatedCapacity = 0;
+}
+
 KString KString::operator+(const char* other) const// KString + "const char*"
 {
     uint64_t leftChars = this->getLength();
@@ -121,8 +135,7 @@ KString KString::operator+(const char* other) const// KString + "const char*"
     }
     newBuffer[leftChars + rightChars] = '\0';
     // Now construct and return a KString object
-    KString string = "";
-    Libc::Memory::kfree(string.characterBuffer);
+    KString string;
     string.characterBuffer = newBuffer;
     string.length = leftChars + rightChars;
     string.totalAllocatedCapacity = newTotalBytes;
@@ -146,6 +159,20 @@ char KString::operator[](uint64_t index) const
         kpanic("Index out of bounds in KString[]");
     }
     return this->characterBuffer[index];
+}
+
+// ONLY USE THIS OPERATOR WITH CHAR's, a const char* isnt allowed
+KString& KString::operator+=(char other)
+{
+    uint64_t requiredCapacity = this->length + 2; // one char and one null
+    if (requiredCapacity > this->totalAllocatedCapacity)
+    {
+        if (!increaseCapacity(requiredCapacity)) return *this;
+    }
+    this->characterBuffer[this->length] = other;
+    this->length++;
+    this->characterBuffer[this->length] = '\0';
+    return *this;
 }
 
 Result<char> KString::at(uint64_t index) const

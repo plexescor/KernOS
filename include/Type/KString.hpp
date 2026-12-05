@@ -5,14 +5,17 @@ class KString
 {
     public:
         bool operator==(const char* other) const;
+        KString& operator+=(char other);
         KString& operator=(const char* other);
         KString& operator=(const KString& other);
         KString operator+(char other) const; // KString + "char"
         KString operator+(const char* other) const; // KString + "const char*"
         KString operator+(const KString& other) const; // KString + KString
         char operator[](uint64_t index) const;
+        KString();
         KString(const char* string);
         KString(const KString& other);
+        KString(KString&& other) noexcept;
         ~KString();
 
     public:

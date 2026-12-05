@@ -15,6 +15,16 @@ class KVector
             size = 0;
             capacity = 0;
         }
+        KVector(KVector<T>&& other) noexcept
+        {   
+            this->buffer = other.buffer;
+            this->size = other.size;
+            this->capacity = other.capacity;
+
+            other.buffer = nullptr;
+            other.size = 0;
+            other.capacity = 0;
+        }
         KVector(const KVector<T>& other)
         {
             if (other.getCapacity() == 0) return;
