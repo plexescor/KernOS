@@ -4,6 +4,7 @@
 #include "Kernel/Prelude.hpp"
 #include "Libc/Memory.hpp"
 #include "Libc/Result.hpp"
+#include "Utility/Utility.hpp"
 
 template<typename T>
 class KVector
@@ -100,8 +101,6 @@ class KVector
             }
         }
 
-        // are we sure we wanna do reference?
-
         void push(const T& value)
         {
             // if size is 1, then we place object at 1, and icnrease size to 2
@@ -112,6 +111,18 @@ class KVector
             }
 
             new (&this->buffer[this->size]) T(value);
+            this->size++;
+        }
+        void push(T&& value)
+        {
+            // if size is 1, then we place object at 1, and icnrease size to 2
+            uint64_t finalSize = this->size + 1;
+            if (finalSize > this->capacity && !grow(finalSize))
+            {
+                kpanic("Failed to grow the KVector capacity due to unknown error!");
+            }
+
+            new (&this->buffer[this->size]) T(Utility::kmove(value));
             this->size++;
         }
         void pop()

@@ -8,6 +8,7 @@
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Libc/Memory.hpp"
 #include "Type/KString.hpp"
+#include "Utility/Utility.hpp"
 
 #include "Drivers/IO/NVMe.hpp" // May need to make an abstraction
 #include <cstdint>
@@ -348,13 +349,12 @@ Result<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::KoreFS::re
 KVector<KString> Drivers::Filesystem::KoreFS::splitPath(const KString& path, char delimeter) 
 {
     KVector<KString> entries;
-    KString wordBuffer = "";
+    KString wordBuffer;
     for (uint64_t i = 0; i < path.getLength(); i++)
     {
         if (path[i] == delimeter)
         {
-            entries.push(wordBuffer);
-            wordBuffer = "";
+            entries.push(Utility::kmove(wordBuffer));
         }
         else 
         {
@@ -362,7 +362,7 @@ KVector<KString> Drivers::Filesystem::KoreFS::splitPath(const KString& path, cha
         }
     }
     if (!wordBuffer.isEmpty())
-        entries.push(wordBuffer);
+        entries.push(Utility::kmove(wordBuffer));
     return entries;
 }
 
