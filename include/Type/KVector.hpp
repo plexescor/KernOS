@@ -148,6 +148,24 @@ class KVector
             return this->buffer[index];
         }
 
+        Result<T&> at(uint64_t index)
+        {
+            if (index >= this->size)
+            {
+                return Error::OUT_OF_RANGE;
+            }
+            return this->buffer[index];
+        }
+
+        Result<const T&> at(uint64_t index) const
+        {
+            if (index >= this->size)
+            {
+                return Error::OUT_OF_RANGE;
+            }
+            return this->buffer[index];
+        }
+
         T* getBuffer() const
         {
             return this->buffer;
