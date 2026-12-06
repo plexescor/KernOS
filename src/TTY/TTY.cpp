@@ -91,7 +91,10 @@ void TTY::putChar(uint16_t c, size_t cX, size_t cY, TTY::Color foregroundColor, 
     }
 }
 
-static uint64_t y = -1;
+// why we init it to -1? because otherwise the output starts from line 2nd (1st line is empty)
+// in simple words, "\n" must be the first thing that MUST be printed no matter what
+static uint64_t y = -1; 
+
 static uint64_t x = 0;
 
 void TTY::putString(const KString& str,  TTY::Color foregroundColor, TTY::Color backgroundColor)
@@ -138,6 +141,7 @@ void TTY::putString(const char* str, TTY::Color foregroundColor)
 
 void TTY::scrollLine(uint64_t pixels, TTY::Color backgroundColor)
 {
+    if (!backBuffer) return;
     struct limine_framebuffer* fb = Framebuffer::getFramebuffer(0);
 	uint64_t pitch = Framebuffer::getFramebufferPitch(fb);
 

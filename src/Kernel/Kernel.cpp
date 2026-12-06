@@ -111,10 +111,13 @@ KString uint64ToHex(uint64_t value)
 
 extern "C" void kernelMain()
 {
+    // NO MATTER WHAT HAPPENS, DONT REMOVE THIS NEW LINE PRINT
+    // ITS INTENTIONAL SO THE OUTPUT STARTS FROM THE 1ST LINE ON SCREEN
+    TTY::putString("\n", TTY::Color::WHITE);
+
     // __asm__("cli");
 
     // Boot
-    TTY::putString("\n", TTY::Color::WHITE);
     TTY::putString("[BOOT] ", TTY::Color::CYAN);
     TTY::putString("Starting KernOS...\n", TTY::Color::WHITE);
 
