@@ -131,6 +131,23 @@ class KVector
             this->buffer[this->size - 1].~T();
             this->size--;
         }
+        void reverse()
+        {
+            if (this->size <= 1) return;
+
+            uint64_t left = 0;
+            uint64_t right = this->size - 1;
+
+            while (left < right)
+            {
+                T temp = Utility::kmove(this->buffer[right]);
+                this->buffer[right] = Utility::kmove(this->buffer[left]);
+                this->buffer[left] = Utility::kmove(temp);
+
+                left++;
+                right--;
+            }
+        }
         T& operator[](uint64_t index)
         {
             if (index >= this->size)

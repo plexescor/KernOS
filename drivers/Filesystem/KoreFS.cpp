@@ -308,17 +308,9 @@ Result<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::KoreFS::re
 {
     
     Result<uint64_t> buffer = pmm_G->allocFrame();
-    if (!buffer && buffer.error() == Error::OUT_OF_MEMORY)
+    if (!buffer)
     {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame due to OOM!\n", TTY::Color::WHITE);
-        return Error::OUT_OF_MEMORY;
-    }
-    else if (!buffer)
-    {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame due to unknown error!\n", TTY::Color::WHITE);
-        return Error::UNKNOWN_ERROR;
+        return buffer.error();
     }
 
     uint64_t bufferVirtual = vmm_G->physicalToVirtual(buffer.value());
@@ -343,6 +335,43 @@ Result<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::KoreFS::re
     vmm_G->unMapPage(bufferVirtual);
     return header;
 }
+
+Result<Drivers::Filesystem::KoreFS::FileMetadataHeader> Drivers::Filesystem::KoreFS::readRootFileMetadataHeader()
+{
+    Result<DriveHeader> header = readDriveheader();
+    if (!header) return header.error();
+
+    uint64_t rootFolderLBA = header.value().rootFolderHeaderSector;
+
+    Result<uint64_t> buffer = pmm_G->allocFrame();
+    if (!buffer)
+    {
+        return buffer.error();
+    }
+
+    uint64_t bufferVirtual = vmm_G->physicalToVirtual(buffer.value());
+    vmm_G->mapPage(bufferVirtual, buffer.value(), PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
+    Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
+
+    // Now read the sectors from the drive
+    if (!Drivers::IO::NVMe::API::readSectors(rootFolderLBA, 1, buffer.value()))
+    {
+        ::TTY::putString("[FAIL] ", TTY::Color::RED);
+        ::TTY::putString("Unknown error while reading sectors from disk!\n", TTY::Color::WHITE);
+        pmm_G->freeFrame(buffer.value());
+        vmm_G->unMapPage(bufferVirtual);
+        return Error::DISK_READ_ERROR;
+    }
+
+    Drivers::Filesystem::KoreFS::FileMetadataHeader rootHeader = {};
+
+    Libc::Memory::kmemcpy((void*)&rootHeader, (void*)bufferVirtual, sizeof(rootHeader));
+
+    pmm_G->freeFrame(buffer.value());
+    vmm_G->unMapPage(bufferVirtual);
+    return Utility::kmove(rootHeader);
+}
+
 // INFO, currently, all operations are not cached, they read from the disk each time
 
 // TODO, add functions overloads for delimeter variants (such as KString, const char*)
@@ -558,13 +587,9 @@ Result<Drivers::Filesystem::KoreFS::FolderDataHeader> Drivers::Filesystem::KoreF
 Result<uint64_t> Drivers::Filesystem::KoreFS::serializeFileMetadataHeader(const FileMetadataHeader& header, uint64_t targetLBA)
 {
     Result<uint64_t> buffer = pmm_G->allocFrame();
-    if (!buffer && buffer.error() == Error::OUT_OF_MEMORY)
+    if (!buffer)
     {
-        kpanic("OOM during allocating frame!");
-    }
-    else if (!buffer)
-    {
-        kpanic("Unknown error during allocating frame!");
+        return buffer.error();
     }
     uint64_t physicalAddress = buffer.value();
     uint64_t virtualAddress = vmm_G->physicalToVirtual(physicalAddress);
@@ -664,6 +689,29 @@ Result<Drivers::Filesystem::KoreFS::FileMetadataHeader> Drivers::Filesystem::Kor
     pmm_G->freeFrame(physicalAddress);
     vmm_G->unMapPage(virtualAddress);
     return header;
+}
+
+Result<uint64_t> Drivers::Filesystem::KoreFS::traversePath(const KString& path)
+{
+    KVector<KString> subPaths = splitPath(path, '/');
+
+    Result<DriveHeader> header = readDriveheader();
+    if (!header) return header.error();
+    uint64_t rootFolderLBA = header.value().rootFolderHeaderSector;
+
+    Result<Drivers::Filesystem::KoreFS::FileMetadataHeader> rootFileHeader = readRootFileMetadataHeader();
+    if (!rootFileHeader) return rootFileHeader.error();
+
+    if (subPaths.getSize() == 1)
+    {
+        if (subPaths[0] == "") // Root directory that is
+        {
+            // it essentially returns the start LBA of FolderDataHeader of the root folder
+            return rootFolderLBA + rootFileHeader.value().dataOffset;
+        }
+    }
+
+
 }
 
 bool Drivers::Filesystem::KoreFS::readFile(KString path, void* out, uint64_t size)

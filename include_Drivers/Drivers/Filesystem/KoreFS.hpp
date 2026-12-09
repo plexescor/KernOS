@@ -71,6 +71,7 @@ namespace Drivers::Filesystem
         bool initialise();
         bool writeDriveHeader();
         Result<DriveHeader> readDriveheader();
+        Result<FileMetadataHeader> readRootFileMetadataHeader();
 
         // some utility
         KVector<KString> splitPath(const KString& path, char delimeter); // single char delim is fine for now
@@ -78,6 +79,7 @@ namespace Drivers::Filesystem
         Result<uint64_t> serializeFileMetadataHeader(const FileMetadataHeader& header, uint64_t targetLBA);
         Result<FolderDataHeader> deserializeFolderDataHeader(uint64_t targetLBA);
         Result<FileMetadataHeader> deserializeFileMetadataHeader(uint64_t targetLBA);
+        Result<uint64_t> traversePath(const KString& path);
         // actual io
         bool readFile(KString path, void* out, uint64_t size);
         bool writeFile(KString path, const void* in, uint64_t size);
