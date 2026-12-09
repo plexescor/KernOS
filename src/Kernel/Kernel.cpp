@@ -19,7 +19,57 @@
 #include "Drivers/Filesystem/KoreFS.hpp"
 
 #include "Type/KMap.hpp"
+void buildTestTree()
+{
+    Result<Drivers::Filesystem::KoreFS::DriveHeader> hdr =
+        Drivers::Filesystem::KoreFS::readDriveheader();
+    if (!hdr)
+    {
+        TTY::putString("[FAIL] Could not read DriveHeader for test tree\n", TTY::Color::RED);
+        return;
+    }
 
+    Result<Drivers::Filesystem::KoreFS::FileMetadataHeader> rootMeta =
+        Drivers::Filesystem::KoreFS::readRootFileMetadataHeader();
+    if (!rootMeta)
+    {
+        TTY::putString("[FAIL] Could not read root FileMetadataHeader\n", TTY::Color::RED);
+        return;
+    }
+
+    uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
+    uint64_t dataOffsetSectors = (rootMeta.value().dataOffset + sectorSize - 1) / sectorSize;
+
+    uint64_t rootLBA  = hdr.value().rootFolderHeaderSector;
+    uint64_t rootData = rootLBA + dataOffsetSectors;   // matches traversePath's computation
+
+    // space folders out by a full page's worth of sectors so they don't overlap
+    uint64_t stride = 4096 / sectorSize;
+    uint64_t docsLBA  = rootData + stride;
+    uint64_t notesLBA = docsLBA + stride;
+    uint64_t emptyLBA = notesLBA + stride;
+
+    Drivers::Filesystem::KoreFS::FolderDataHeader root;
+    root.childCount = 1;
+    root.children.insert("docs", docsLBA);
+    Drivers::Filesystem::KoreFS::serializeFolderDataHeader(root, rootData);
+
+    Drivers::Filesystem::KoreFS::FolderDataHeader docs;
+    docs.childCount = 1;
+    docs.children.insert("notes", notesLBA);
+    Drivers::Filesystem::KoreFS::serializeFolderDataHeader(docs, docsLBA);
+
+    Drivers::Filesystem::KoreFS::FolderDataHeader notes;
+    notes.childCount = 1;
+    notes.children.insert("empty", emptyLBA);
+    Drivers::Filesystem::KoreFS::serializeFolderDataHeader(notes, notesLBA);
+
+    Drivers::Filesystem::KoreFS::FolderDataHeader empty;
+    empty.childCount = 0;
+    Drivers::Filesystem::KoreFS::serializeFolderDataHeader(empty, emptyLBA);
+
+    TTY::putString("[ OK ] Test tree written.\n", TTY::Color::LIME);
+}
 using ConstructorFunc = void (*)();
 
 extern "C" ConstructorFunc __init_array_start[];
@@ -293,47 +343,17 @@ extern "C" void kernelMain()
     TTY::putString("Welcome to KernOS! Try typing...\n", TTY::Color::WHITE);
 
     callGlobalConstructors(); // may need to mess with initialisation order
-    // Test serializeFolderDataHeader
-    Drivers::Filesystem::KoreFS::FolderDataHeader testFolder;
-    testFolder.childCount = 2;
-    testFolder.children.insert("documents", 500);
-    testFolder.children.insert("pictures", 600);
+    buildTestTree();
 
-    Result<uint64_t> serializeResult = Drivers::Filesystem::KoreFS::serializeFolderDataHeader(testFolder, 5000);
-    if (!serializeResult)
+    Result<uint64_t> traverseResult = Drivers::Filesystem::KoreFS::traversePath(KString("/docs/notes"));
+    if (!traverseResult)
     {
-        TTY::putString("[FAIL] FolderDataHeader serialization failed!\n", TTY::Color::RED);
+        TTY::putString("[FAIL] traversePath(\"/docs/notes\") failed\n", TTY::Color::RED);
     }
     else
     {
-        TTY::putString("[TEST] FolderDataHeader serialized to LBA: ", TTY::Color::CYAN);
-        TTY::putString(uint64ToString(serializeResult.value()) + "\n", TTY::Color::YELLOW);
-    }
-
-    // Test deserializeFolderDataHeader
-    Result<Drivers::Filesystem::KoreFS::FolderDataHeader> deserializeResult = Drivers::Filesystem::KoreFS::deserializeFolderDataHeader(5000);
-    if (!deserializeResult)
-    {
-        TTY::putString("[FAIL] FolderDataHeader deserialization failed!\n", TTY::Color::RED);
-    }
-    else
-    {
-        TTY::putString("[TEST] FolderDataHeader deserialized childCount: ", TTY::Color::CYAN);
-        TTY::putString(uint64ToString(deserializeResult.value().childCount) + "\n", TTY::Color::YELLOW);
-
-        Result<uint64_t&> doc = deserializeResult.value().children.get("documents");
-        if (doc)
-        {
-            TTY::putString("[TEST] documents LBA: ", TTY::Color::CYAN);
-            TTY::putString(uint64ToString(doc.value()) + "\n", TTY::Color::YELLOW);
-        }
-
-        Result<uint64_t&> pic = deserializeResult.value().children.get("pictures");
-        if (pic)
-        {
-            TTY::putString("[TEST] pictures LBA: ", TTY::Color::CYAN);
-            TTY::putString(uint64ToString(pic.value()) + "\n", TTY::Color::YELLOW);
-        }
+        TTY::putString("[TEST] traversePath(\"/docs/notes\") -> ", TTY::Color::CYAN);
+        TTY::putString(uint64ToString(traverseResult.value()) + "\n", TTY::Color::YELLOW);
     }
 
     while (true)

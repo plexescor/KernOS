@@ -140,9 +140,9 @@ class KVector
 
             while (left < right)
             {
-                T temp = Utility::kmove(this->buffer[right]);
-                this->buffer[right] = Utility::kmove(this->buffer[left]);
-                this->buffer[left] = Utility::kmove(temp);
+                T temp = this->buffer[right];
+                this->buffer[right] = this->buffer[left];
+                this->buffer[left] = temp;
 
                 left++;
                 right--;
@@ -181,6 +181,18 @@ class KVector
                 return Error::OUT_OF_RANGE;
             }
             return this->buffer[index];
+        }
+
+        Result<T&> last()
+        {
+            if (this->size == 0) return Error::DATA_STRUCTURE_EMPTY;
+            return this->buffer[this->size - 1];
+        }
+
+        Result<const T&> last() const
+        {
+            if (this->size == 0) return Error::DATA_STRUCTURE_EMPTY;
+            return this->buffer[this->size - 1];
         }
 
         T* getBuffer() const

@@ -379,12 +379,14 @@ Result<Drivers::Filesystem::KoreFS::FileMetadataHeader> Drivers::Filesystem::Kor
 KVector<KString> Drivers::Filesystem::KoreFS::splitPath(const KString& path, char delimeter) 
 {
     KVector<KString> entries;
-    KString wordBuffer;
+    KString wordBuffer = "";
     for (uint64_t i = 0; i < path.getLength(); i++)
     {
         if (path[i] == delimeter)
         {
-            entries.push(Utility::kmove(wordBuffer));
+            if (!wordBuffer.isEmpty())
+                entries.push(wordBuffer);
+            wordBuffer = "";
         }
         else 
         {
@@ -392,7 +394,7 @@ KVector<KString> Drivers::Filesystem::KoreFS::splitPath(const KString& path, cha
         }
     }
     if (!wordBuffer.isEmpty())
-        entries.push(Utility::kmove(wordBuffer));
+        entries.push(wordBuffer);
     return entries;
 }
 
@@ -693,25 +695,56 @@ Result<Drivers::Filesystem::KoreFS::FileMetadataHeader> Drivers::Filesystem::Kor
 
 Result<uint64_t> Drivers::Filesystem::KoreFS::traversePath(const KString& path)
 {
+
     KVector<KString> subPaths = splitPath(path, '/');
 
     Result<DriveHeader> header = readDriveheader();
     if (!header) return header.error();
+
     uint64_t rootFolderLBA = header.value().rootFolderHeaderSector;
 
     Result<Drivers::Filesystem::KoreFS::FileMetadataHeader> rootFileHeader = readRootFileMetadataHeader();
     if (!rootFileHeader) return rootFileHeader.error();
 
-    if (subPaths.getSize() == 1)
+    // dataOffset is stored in bytes; convert to whole sectors before adding to an LBA
+    uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
+    uint64_t dataOffsetSectors = (rootFileHeader.value().dataOffset + sectorSize - 1) / sectorSize;
+
+    if (subPaths.getSize() == 0 || (subPaths.getSize() == 1 && subPaths[0] == ""))
     {
-        if (subPaths[0] == "") // Root directory that is
-        {
-            // it essentially returns the start LBA of FolderDataHeader of the root folder
-            return rootFolderLBA + rootFileHeader.value().dataOffset;
-        }
+        // it essentially returns the start LBA of FolderDataHeader of the root folder
+        return rootFolderLBA + dataOffsetSectors;
     }
 
+    // reverse the vector 
+    // TODO remove this reversing to improve performance
+    subPaths.reverse();
 
+    uint64_t finalLBA = rootFolderLBA + dataOffsetSectors;
+
+    // how will this work: goto root folder header, and in the KMap (after deserializing)
+    // find what matches the LBA of subPaths.last();, store its LBA and then pop subPaths
+    while (!subPaths.isEmpty())
+    {
+        Result<KString&> nameToFind = subPaths.last();
+        if (!nameToFind) return nameToFind.error();
+
+        // if (nameToFind.value() == "")
+        // {
+        //     subPaths.pop();
+        //     continue;
+        // }
+        // we now know what name to find, serialise that now
+        Result<FolderDataHeader> folderDataHeader = deserializeFolderDataHeader(finalLBA);
+        if (!folderDataHeader) return folderDataHeader.error();
+
+        // Get the value of the LBA of the specified nameToFind
+        Result<uint64_t&> targetLBA = folderDataHeader.value().children.get(nameToFind.value());
+        if (!targetLBA) return Error::DATA_STRUCTURE_EMPTY;
+        finalLBA = targetLBA.value();
+        subPaths.pop();
+    }
+    return finalLBA;
 }
 
 bool Drivers::Filesystem::KoreFS::readFile(KString path, void* out, uint64_t size)

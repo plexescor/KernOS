@@ -4,6 +4,10 @@
 #include "Libc/Memory.hpp"
 #include "Libc/String.hpp"
 
+// IMPORTANT/DANGER/BEWARE
+// DONT KMOVE A KString INTO ANY OTHER DATA STRUCTURE AS IT FUCKS SHIT UP
+
+
 bool KString::operator==(const char* other) const
 {
     return Libc::String::kstrcmp(toCString(), other) == 0;
