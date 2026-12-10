@@ -18,58 +18,6 @@
 #include "Drivers/IO/NVMe.hpp"
 #include "Drivers/Filesystem/KoreFS.hpp"
 
-#include "Type/KMap.hpp"
-void buildTestTree()
-{
-    Result<Drivers::Filesystem::KoreFS::DriveHeader> hdr =
-        Drivers::Filesystem::KoreFS::readDriveheader();
-    if (!hdr)
-    {
-        TTY::putString("[FAIL] Could not read DriveHeader for test tree\n", TTY::Color::RED);
-        return;
-    }
-
-    Result<Drivers::Filesystem::KoreFS::FileMetadataHeader> rootMeta =
-        Drivers::Filesystem::KoreFS::readRootFileMetadataHeader();
-    if (!rootMeta)
-    {
-        TTY::putString("[FAIL] Could not read root FileMetadataHeader\n", TTY::Color::RED);
-        return;
-    }
-
-    uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
-    uint64_t dataOffsetSectors = (rootMeta.value().dataOffset + sectorSize - 1) / sectorSize;
-
-    uint64_t rootLBA  = hdr.value().rootFolderHeaderSector;
-    uint64_t rootData = rootLBA + dataOffsetSectors;   // matches traversePath's computation
-
-    // space folders out by a full page's worth of sectors so they don't overlap
-    uint64_t stride = 4096 / sectorSize;
-    uint64_t docsLBA  = rootData + stride;
-    uint64_t notesLBA = docsLBA + stride;
-    uint64_t emptyLBA = notesLBA + stride;
-
-    Drivers::Filesystem::KoreFS::FolderDataHeader root;
-    root.childCount = 1;
-    root.children.insert("docs", docsLBA);
-    Drivers::Filesystem::KoreFS::serializeFolderDataHeader(root, rootData);
-
-    Drivers::Filesystem::KoreFS::FolderDataHeader docs;
-    docs.childCount = 1;
-    docs.children.insert("notes", notesLBA);
-    Drivers::Filesystem::KoreFS::serializeFolderDataHeader(docs, docsLBA);
-
-    Drivers::Filesystem::KoreFS::FolderDataHeader notes;
-    notes.childCount = 1;
-    notes.children.insert("empty", emptyLBA);
-    Drivers::Filesystem::KoreFS::serializeFolderDataHeader(notes, notesLBA);
-
-    Drivers::Filesystem::KoreFS::FolderDataHeader empty;
-    empty.childCount = 0;
-    Drivers::Filesystem::KoreFS::serializeFolderDataHeader(empty, emptyLBA);
-
-    TTY::putString("[ OK ] Test tree written.\n", TTY::Color::LIME);
-}
 using ConstructorFunc = void (*)();
 
 extern "C" ConstructorFunc __init_array_start[];
@@ -343,18 +291,6 @@ extern "C" void kernelMain()
     TTY::putString("Welcome to KernOS! Try typing...\n", TTY::Color::WHITE);
 
     callGlobalConstructors(); // may need to mess with initialisation order
-    buildTestTree();
-
-    Result<uint64_t> traverseResult = Drivers::Filesystem::KoreFS::traversePath(KString("/docs/notes"));
-    if (!traverseResult)
-    {
-        TTY::putString("[FAIL] traversePath(\"/docs/notes\") failed\n", TTY::Color::RED);
-    }
-    else
-    {
-        TTY::putString("[TEST] traversePath(\"/docs/notes\") -> ", TTY::Color::CYAN);
-        TTY::putString(uint64ToString(traverseResult.value()) + "\n", TTY::Color::YELLOW);
-    }
 
     while (true)
     {

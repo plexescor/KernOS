@@ -44,22 +44,21 @@ VirtualFileSystem::VirtualFileSystemDriver* Drivers::Filesystem::KoreFS::getVFSD
     return &KoreFSDriver;
 }
 
-bool Drivers::Filesystem::KoreFS::driveHeaderExists()
+Result<void> Drivers::Filesystem::KoreFS::driveHeaderExists()
 {
     Result<DriveHeader> header = readDriveheader();
     if (!header)
     {
-        ::TTY::putString("[KOREFS] Failed to read DriveHeader.\n", ::TTY::Color::RED);
-        return false;
+        return header.error();
     }
 
     // Verify magic matches "KOREFS  " before confirming the header exists
     const char expectedMagic[8] = {'K', 'O', 'R', 'E', 'F', 'S', ' ', ' '};
     for (size_t i = 0; i < 8; i++)
     {
-        if (header.value().magic[i] != expectedMagic[i]) return false;
+        if (header.value().magic[i] != expectedMagic[i]) return Error::NO_MATCH;
     }
-    return true;
+    return {};
 }
 
 void Drivers::Filesystem::KoreFS::printDriveHeader()
@@ -119,19 +118,20 @@ void Drivers::Filesystem::KoreFS::printDriveHeader()
 }
 
 
-bool Drivers::Filesystem::KoreFS::initialise()
+Result<void> Drivers::Filesystem::KoreFS::initialise()
 {
     if (!driveHeaderExists())
     {
-        if (!writeDriveHeader()) return false;
-        return true;
+        Result<void> result = writeDriveHeader();
+        if (!result) return result.error();
+        return {};
     }
     TTY::putString("[INFO] ", TTY::Color::CYAN);
     TTY::putString("Drive header exists. Continuing...\n", TTY::Color::WHITE);
-    return true;
+    return {};
 }
 
-bool Drivers::Filesystem::KoreFS::writeDriveHeader()
+Result<void> Drivers::Filesystem::KoreFS::writeDriveHeader()
 {
     TTY::putString("[INIT] ", TTY::Color::CYAN);
     TTY::putString("Drive header doesnt exist, writing it...\n", TTY::Color::WHITE);
@@ -178,17 +178,9 @@ bool Drivers::Filesystem::KoreFS::writeDriveHeader()
     };
 
     Result<uint64_t> buffer = pmm_G->allocFrame();
-    if (!buffer && buffer.error() == Error::OUT_OF_MEMORY)
+    if (!buffer)
     {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame due to OOM!\n", TTY::Color::WHITE);
-        return false;
-    }
-    else if (!buffer)
-    {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame due to unknown error!\n", TTY::Color::WHITE);
-        return false;
+        return buffer.error();
     }
 
     uint64_t bufferVirtual = vmm_G->physicalToVirtual(buffer.value());
@@ -199,7 +191,8 @@ bool Drivers::Filesystem::KoreFS::writeDriveHeader()
 
     Drivers::IO::NVMe::API::writeSectors(2048, 1, buffer.value());
     
-    Drivers::Filesystem::KoreFS::writeFreeRegion(&freeRegion, 2048);
+    Result<void> result = Drivers::Filesystem::KoreFS::writeFreeRegion(&freeRegion, 2048);
+    if (!result) return result.error();
 
     Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
 
@@ -218,21 +211,19 @@ bool Drivers::Filesystem::KoreFS::writeDriveHeader()
         .chunkSectorSpan = {}
     };
 
-    Result<uint64_t> result = serializeFileMetadataHeader(metadataHeader, rootFolderHeaderStart);
+    Result<uint64_t> result2 = serializeFileMetadataHeader(metadataHeader, rootFolderHeaderStart);
     if (!result)
     {
-        TTY::putString("[FAIL] ", TTY::Color::RED);
-        TTY::putString("Unknown error while writing FileMetadataHeader of root folder to disk!\n", TTY::Color::WHITE);
-        return false;
+        return result2.error();
     }
     TTY::putString("[ OK ] ", TTY::Color::GREEN);
     TTY::putString("FileMetadataHeader of root foler \"/\" written successfully to disk!\n", TTY::Color::WHITE);
     pmm_G->freeFrame(buffer.value());
     vmm_G->unMapPage(bufferVirtual);
-    return true;
+    return {};
 }
 
-bool Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64_t driveHeaderStart)
+Result<void> Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64_t driveHeaderStart)
 {
     uint64_t offset = driveHeaderStart + 1;
     uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
@@ -241,23 +232,13 @@ bool Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64
     Result<DriveHeader> driveHeader = readDriveheader();
     if (!driveHeader)
     {
-        ::TTY::putString("[FAIL] ", TTY::Color::RED);
-        ::TTY::putString("DriveHeader does not exist on drive!\n", TTY::Color::WHITE);
-        return false;
+        return driveHeader.error();
     }
 
     Result<uint64_t> buffer = pmm_G->allocFrame();
-    if (!buffer && buffer.error() == Error::OUT_OF_MEMORY)
+    if (!buffer)
     {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame due to OOM!\n", TTY::Color::WHITE);
-        return false;
-    }
-    else if (!buffer)
-    {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame due to unknown error!\n", TTY::Color::WHITE);
-        return false;
+        return buffer.error();
     }
     
     uint64_t bufferVirtual = vmm_G->physicalToVirtual(buffer.value());
@@ -266,13 +247,12 @@ bool Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64
     for (uint64_t currentSector = 0; currentSector < driveHeader.value().reservedRegionSpan; currentSector++)
     {
         Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
-        if (!Drivers::IO::NVMe::API::readSectors(offset + currentSector, 1, buffer.value()))
+        Result<void> result = Drivers::IO::NVMe::API::readSectors(offset + currentSector, 1, buffer.value());
+        if (!result)
         {
-            ::TTY::putString("[FAIL] ", TTY::Color::RED);
-            ::TTY::putString("Unknown error while reading sectors from disk!\n", TTY::Color::WHITE);
             pmm_G->freeFrame(buffer.value());
             vmm_G->unMapPage(bufferVirtual);
-            return false;
+            return result.error();
         }
 
         FreeRegion* regions = reinterpret_cast<FreeRegion*>(bufferVirtual);
@@ -283,25 +263,23 @@ bool Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion, uint64
             {
                 regions[i] = *freeRegion;
 
-                if (!Drivers::IO::NVMe::API::writeSectors(offset + currentSector, 1, buffer.value()))
+                Result<void> result2 = Drivers::IO::NVMe::API::writeSectors(offset + currentSector, 1, buffer.value());
+                if (!result2)
                 {
-                    ::TTY::putString("[FAIL] ", TTY::Color::RED);
-                    ::TTY::putString("Unknown error while writing sectors to disk!\n", TTY::Color::WHITE);
                     pmm_G->freeFrame(buffer.value());
                     vmm_G->unMapPage(bufferVirtual);
-                    return false;
+                    return result2.error();
                 }
                 pmm_G->freeFrame(buffer.value());
                 vmm_G->unMapPage(bufferVirtual);
-                return true;
+                return {};
             }
         }
     }
 
-    ::TTY::putString("[FAIL] FreeRegion table full!\n", TTY::Color::RED);
     pmm_G->freeFrame(buffer.value());
     vmm_G->unMapPage(bufferVirtual);
-    return false;
+    return Error::DATA_STRUCTURE_FULL;
 }
 
 Result<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::KoreFS::readDriveheader()
@@ -318,13 +296,12 @@ Result<Drivers::Filesystem::KoreFS::DriveHeader> Drivers::Filesystem::KoreFS::re
     Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
 
     // Now read the sectors from the drive
-    if (!Drivers::IO::NVMe::API::readSectors(2048, 1, buffer.value()))
+    Result<void> result = Drivers::IO::NVMe::API::readSectors(2048, 1, buffer.value());
+    if (!result)
     {
-        ::TTY::putString("[FAIL] ", TTY::Color::RED);
-        ::TTY::putString("Unknown error while reading sectors from disk!\n", TTY::Color::WHITE);
         pmm_G->freeFrame(buffer.value());
         vmm_G->unMapPage(bufferVirtual);
-        return Error::UNKNOWN_ERROR;
+        return result.error();
     }
 
     Drivers::Filesystem::KoreFS::DriveHeader header = {};
@@ -354,13 +331,12 @@ Result<Drivers::Filesystem::KoreFS::FileMetadataHeader> Drivers::Filesystem::Kor
     Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
 
     // Now read the sectors from the drive
-    if (!Drivers::IO::NVMe::API::readSectors(rootFolderLBA, 1, buffer.value()))
+    Result<void> result = Drivers::IO::NVMe::API::readSectors(rootFolderLBA, 1, buffer.value());
+    if (!result)
     {
-        ::TTY::putString("[FAIL] ", TTY::Color::RED);
-        ::TTY::putString("Unknown error while reading sectors from disk!\n", TTY::Color::WHITE);
         pmm_G->freeFrame(buffer.value());
         vmm_G->unMapPage(bufferVirtual);
-        return Error::DISK_READ_ERROR;
+        return result.error();
     }
 
     Drivers::Filesystem::KoreFS::FileMetadataHeader rootHeader = {};
@@ -747,37 +723,41 @@ Result<uint64_t> Drivers::Filesystem::KoreFS::traversePath(const KString& path)
     return finalLBA;
 }
 
-bool Drivers::Filesystem::KoreFS::readFile(KString path, void* out, uint64_t size)
+Result<void> Drivers::Filesystem::KoreFS::readFile(const KString& path, const KString& fileName, void* out, uint64_t size)
 {
-    return false;
+    return {};
 }
 
-bool Drivers::Filesystem::KoreFS::writeFile(KString path, const void* in, uint64_t size)
+Result<void> Drivers::Filesystem::KoreFS::writeFile(const KString& path, const KString& fileName, const void* in, uint64_t size)
 {
-    return false;
+    return {};
 }
 
-bool Drivers::Filesystem::KoreFS::deleteFile(KString path)
+Result<void> Drivers::Filesystem::KoreFS::deleteFile(const KString& path, const KString& fileName)
 {
-    return false;
+    return {};
 }
 
-bool Drivers::Filesystem::KoreFS::fileExists(KString path)
+Result<void> Drivers::Filesystem::KoreFS::fileExists(const KString& path, const KString& fileName)
 {
-    return false;
+    return {};
 }
 
-bool Drivers::Filesystem::KoreFS::createDirectory(KString path)
+Result<void> Drivers::Filesystem::KoreFS::createDirectory(const KString& path, const KString& folderName)
 {
-    return false;
+    FileMetadataHeader header = 
+    {
+
+    };
+    return {};
 }
 
-bool Drivers::Filesystem::KoreFS::deleteDirectory(KString path)
+Result<void> Drivers::Filesystem::KoreFS::deleteDirectory(const KString& path, const KString& folderName)
 {
-    return false;
+    return {};
 }
 
-bool Drivers::Filesystem::KoreFS::directoryExists(KString path)
+Result<void> Drivers::Filesystem::KoreFS::directoryExists(const KString& path, const KString& folderName)
 {
-    return false;
+    return {};
 }

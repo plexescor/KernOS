@@ -1,5 +1,6 @@
 #pragma once
 #include "Type/KString.hpp"
+#include "Type/Result.hpp"
 #include <cstdint>
 
 
@@ -12,14 +13,14 @@ namespace VirtualFileSystem
     struct VirtualFileSystemDriver
     {
         const char* name; // TODO, change it to KString once we have global constructor support
-        bool (*initialise)();
-        bool (*readFile)(KString path, void* out, uint64_t size);
-        bool (*writeFile)(KString path, const void* in, uint64_t size);
-        bool (*deleteFile)(KString path);
-        bool (*fileExists)(KString path);
-        bool (*createDirectory)(KString path); // This path will also include the name of the directory to be created
-        bool (*deleteDirectory)(KString path);
-        bool (*directoryExists)(KString path);
+        Result<void> (*initialise)();
+        Result<void> (*readFile)(const KString& path, const KString& fileName, void* out, uint64_t size);
+        Result<void> (*writeFile)(const KString& path, const KString& fileName, const void* in, uint64_t size);
+        Result<void> (*deleteFile)(const KString& path, const KString& fileName);
+        Result<void> (*fileExists)(const KString& path, const KString& fileName);
+        Result<void> (*createDirectory)(const KString& path, const KString& folderName);
+        Result<void> (*deleteDirectory)(const KString& path, const KString& folderName);
+        Result<void> (*directoryExists)(const KString& path, const KString& folderName);
     };
 
     class VirtualFileSystemManager
@@ -28,14 +29,14 @@ namespace VirtualFileSystem
             VirtualFileSystemManager(VirtualFileSystemDriver* driver);
             ~VirtualFileSystemManager();
         public:
-            bool initialise();
-            bool readFile(KString path, void* out, uint64_t size);
-            bool writeFile(KString path, const void* in, uint64_t size);
-            bool deleteFile(KString path);
-            bool fileExists(KString path);
-            bool createDirectory(KString path);
-            bool deleteDirectory(KString path);
-            bool directoryExists(KString path);
+            Result<void> initialise();
+            Result<void> readFile(const KString& path, const KString& fileName, void* out, uint64_t size);
+            Result<void> writeFile(const KString& path, const KString& fileName, const void* in, uint64_t size);
+            Result<void> deleteFile(const KString& path, const KString& fileName);
+            Result<void> fileExists(const KString& path, const KString& fileName);
+            Result<void> createDirectory(const KString& path, const KString& folderName);
+            Result<void> deleteDirectory(const KString& path, const KString& folderName);
+            Result<void> directoryExists(const KString& path, const KString& folderName);
         private:
             VirtualFileSystemDriver* activeDriver = nullptr;
     };

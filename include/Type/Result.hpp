@@ -16,8 +16,11 @@ enum class Error : uint64_t
     OBJECT_NOT_FOUND = 5,
     OBJECT_ALREADY_EXISTS = 6,
     DATA_STRUCTURE_EMPTY = 7,
-    DISK_WRITE_ERROR = 8,
-    DISK_READ_ERROR = 9,
+    DATA_STRUCTURE_FULL = 8,
+    DISK_WRITE_ERROR = 9,
+    DISK_READ_ERROR = 10,
+    DISK_UNKNOWN_ERROR = 11,
+    NO_MATCH = 12, // when two things dont match
     UNKNOWN_ERROR = 67
 };
 
@@ -42,6 +45,22 @@ struct [[nodiscard]] Result
         }
         Error error() const { return error_Internal; }
         explicit operator bool() const { return isOk(); } // use explicit so it doesnt auto convert to bool out of context
+};
+
+template <>
+struct [[nodiscard]] Result<void>
+{
+    private:
+        Error error_Internal;
+        bool isValueValid = false;
+
+    public:
+        Result(void) : error_Internal(Error::NONE), isValueValid(true) {};
+        Result(Error err): error_Internal(err), isValueValid(false) {};
+
+        bool isOk() const { return isValueValid; }
+        Error error() const { return error_Internal; }
+        explicit operator bool() const { return isOk(); }
 };
 
 template <typename T>

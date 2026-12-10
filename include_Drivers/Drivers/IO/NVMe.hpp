@@ -129,12 +129,7 @@ namespace Drivers::IO::NVMe
         uint64_t getTotalSectors();
         uint64_t getSectorSize();
         uint64_t getUsableSectors();
-        bool readSectors(uint64_t sectorStart, uint64_t sectorCount, uint64_t bufferPhysical);
-        bool writeSectors(uint64_t sectorStart, uint64_t sectorCount, uint64_t bufferPhysical);
-        bool zeroOutSectors(uint64_t sectorStart, uint64_t sectorCount);
-    }
-    namespace Test
-    {
-        bool testRound();
+        Result<void> readSectors(uint64_t sectorStart, uint64_t sectorCount, uint64_t bufferPhysical);
+        Result<void> writeSectors(uint64_t sectorStart, uint64_t sectorCount, uint64_t bufferPhysical);
     }
 }

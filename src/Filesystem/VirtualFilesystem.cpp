@@ -10,50 +10,50 @@ VirtualFileSystemManager::VirtualFileSystemManager(VirtualFileSystemDriver* driv
     if (driver) this->activeDriver = driver;
 }
 
-bool VirtualFileSystemManager::initialise()
+Result<void> VirtualFileSystemManager::initialise()
 {
-    if (!activeDriver) return false;
+    if (!activeDriver) return Error::NULL_POINTER;
     return this->activeDriver->initialise();
 }
 
-bool VirtualFileSystemManager::readFile(KString path, void *out, uint64_t size)
+Result<void> VirtualFileSystemManager::readFile(const KString& path, const KString& fileName, void *out, uint64_t size)
 {
-    if (!activeDriver) return false;
-    return this->activeDriver->readFile(path, out, size);
+    if (!activeDriver) return Error::NULL_POINTER;
+    return this->activeDriver->readFile(path, fileName, out, size);
 }
 
-bool VirtualFileSystemManager::writeFile(KString path, const void *in, uint64_t size)
+Result<void> VirtualFileSystemManager::writeFile(const KString& path, const KString& fileName, const void *in, uint64_t size)
 {
-    if (!activeDriver) return false;
-    return this->activeDriver->writeFile(path, in, size);
+    if (!activeDriver) return Error::NULL_POINTER;
+    return this->activeDriver->writeFile(path, fileName, in, size);
 }
 
-bool VirtualFileSystemManager::deleteFile(KString path)
+Result<void> VirtualFileSystemManager::deleteFile(const KString& path, const KString& fileName)
 {
-    if (!activeDriver) return false;
-    return this->activeDriver->deleteFile(path);
+    if (!activeDriver) return Error::NULL_POINTER;
+    return this->activeDriver->deleteFile(path, fileName);
 }
 
-bool VirtualFileSystemManager::fileExists(KString path)
+Result<void> VirtualFileSystemManager::fileExists(const KString& path, const KString& fileName)
 {
-    if (!activeDriver) return false;
-    return this->activeDriver->fileExists(path);
+    if (!activeDriver) return Error::NULL_POINTER;
+    return this->activeDriver->fileExists(path, fileName);
 }
 
-bool VirtualFileSystemManager::createDirectory(KString path)
+Result<void> VirtualFileSystemManager::createDirectory(const KString& path, const KString& folderName)
 {
-    if (!activeDriver) return false;
-    return this->activeDriver->createDirectory(path);
+    if (!activeDriver) return Error::NULL_POINTER;
+    return this->activeDriver->createDirectory(path, folderName);
 }
 
-bool VirtualFileSystemManager::deleteDirectory(KString path)
+Result<void> VirtualFileSystemManager::deleteDirectory(const KString& path, const KString& folderName)
 {
-    if (!activeDriver) return false;
-    return this->activeDriver->deleteDirectory(path);
+    if (!activeDriver) return Error::NULL_POINTER;
+    return this->activeDriver->deleteDirectory(path, folderName);
 }
 
-bool VirtualFileSystemManager::directoryExists(KString path)
+Result<void> VirtualFileSystemManager::directoryExists(const KString& path, const KString& folderName)
 {
-    if (!activeDriver) return false;
-    return this->activeDriver->directoryExists(path);
+    if (!activeDriver) return Error::NULL_POINTER;
+    return this->activeDriver->directoryExists(path, folderName);
 }

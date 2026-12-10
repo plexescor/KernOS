@@ -627,7 +627,7 @@ uint64_t Drivers::IO::NVMe::API::getUsableSectors()
 }
 
 // Make sure the page you give is physical and zeroed out!!!
-bool Drivers::IO::NVMe::API::readSectors(uint64_t sectorStart, uint64_t sectorCount, uint64_t bufferPhysical)
+Result<void> Drivers::IO::NVMe::API::readSectors(uint64_t sectorStart, uint64_t sectorCount, uint64_t bufferPhysical)
 {
     uint64_t PRP2 = 0;
     uint64_t pagesNeeded = (sectorCount * sectorSize + 4095) / 4096;
@@ -640,7 +640,7 @@ bool Drivers::IO::NVMe::API::readSectors(uint64_t sectorStart, uint64_t sectorCo
     {
         // allocate a page for the PRP list
         Result<uint64_t> prpListFrame = pmm_G->allocFrame();
-        if (!prpListFrame) return false;
+        if (!prpListFrame) return prpListFrame.error();
 
         uint64_t prpListPhys = prpListFrame.value();
         uint64_t prpListVirt = vmm_G->physicalToVirtual(prpListPhys);
@@ -684,14 +684,14 @@ bool Drivers::IO::NVMe::API::readSectors(uint64_t sectorStart, uint64_t sectorCo
             vmm_G->unMapPage(vmm_G->physicalToVirtual(PRP2));//fancy shit but works
         }
         
-        return false;
+        return Error::DISK_READ_ERROR;
     }
     if (pagesNeeded > 2)
     {
         pmm_G->freeFrame(PRP2);
         vmm_G->unMapPage(vmm_G->physicalToVirtual(PRP2));//fancy shit but works
     }
-    return true;
+    return {};
 }
 
 // FIXED, sometimes the NSZE is 0 (totalSectors) causing init to fail
@@ -703,7 +703,7 @@ bool Drivers::IO::NVMe::API::readSectors(uint64_t sectorStart, uint64_t sectorCo
 // and not generic strings which contain the string being searched for
 
 // Make sure the page you give is physical and zeroed out!!!
-bool Drivers::IO::NVMe::API::writeSectors(uint64_t sectorStart, uint64_t sectorCount, uint64_t bufferPhysical)
+Result<void> Drivers::IO::NVMe::API::writeSectors(uint64_t sectorStart, uint64_t sectorCount, uint64_t bufferPhysical)
 {
     uint64_t PRP2 = 0;
     uint64_t pagesNeeded = (sectorCount * sectorSize + 4095) / 4096;
@@ -716,7 +716,7 @@ bool Drivers::IO::NVMe::API::writeSectors(uint64_t sectorStart, uint64_t sectorC
     {
         // allocate a page for the PRP list
         Result<uint64_t> prpListFrame = pmm_G->allocFrame();
-        if (!prpListFrame) return false;
+        if (!prpListFrame) return prpListFrame.error();
 
         uint64_t prpListPhys = prpListFrame.value();
         uint64_t prpListVirt = vmm_G->physicalToVirtual(prpListPhys);
@@ -760,7 +760,7 @@ bool Drivers::IO::NVMe::API::writeSectors(uint64_t sectorStart, uint64_t sectorC
             vmm_G->unMapPage(vmm_G->physicalToVirtual(PRP2));//fancy shit but works
         }
         
-        return false;
+        return Error::DISK_WRITE_ERROR;
     }
     if (pagesNeeded > 2)
     {
@@ -768,112 +768,5 @@ bool Drivers::IO::NVMe::API::writeSectors(uint64_t sectorStart, uint64_t sectorC
         vmm_G->unMapPage(vmm_G->physicalToVirtual(PRP2));//fancy shit but works
     }
     
-    return true;
-}
-
-bool Drivers::IO::NVMe::API::zeroOutSectors(uint64_t sectorStart, uint64_t sectorCount)
-{
-    Result<uint64_t> zeroBuffer = pmm_G->allocFrame();
-    if (!zeroBuffer && zeroBuffer.error() == Error::OUT_OF_MEMORY) 
-    {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame due to OOM\n", TTY::Color::WHITE);
-        return false;
-    }
-    else if (!zeroBuffer) 
-    {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame due to unknown error\n", TTY::Color::WHITE);
-        return false;
-    }
-
-    uint64_t zeroBufferVirtual = vmm_G->physicalToVirtual(zeroBuffer.value());
-    vmm_G->mapPage(zeroBufferVirtual, zeroBuffer.value(), PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
-
-    Libc::Memory::kmemset((void*)zeroBufferVirtual, 0, 4096);
-    if (!Drivers::IO::NVMe::API::writeSectors(sectorStart, sectorCount, zeroBuffer.value()))
-    {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Unknown error while writing sectors to disk!\n", TTY::Color::WHITE);
-        return false;
-    }
-
-    pmm_G->freeFrame(zeroBuffer.value());
-    vmm_G->unMapPage(zeroBufferVirtual);
-    return true;
-}
-
-bool Drivers::IO::NVMe::Test::testRound()
-{
-    Result<uint64_t> commonBuffer = pmm_G->allocFrame();
-    if (!commonBuffer && commonBuffer.error() == Error::OUT_OF_MEMORY) 
-    {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame due to OOM\n", TTY::Color::WHITE);
-    }
-    else if (!commonBuffer) 
-    {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame due to unknown error\n", TTY::Color::WHITE);
-    }
-    uint64_t virtualBuffer = vmm_G->physicalToVirtual(commonBuffer.value());
-    vmm_G->mapPage(virtualBuffer, commonBuffer.value(), PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
-
-    Libc::Memory::kmemset((void*)virtualBuffer, 0, 4096);
-
-    uint8_t* vbuf = reinterpret_cast<uint8_t*>(virtualBuffer);
-
-    vbuf[0] = 'h';
-    vbuf[1] = 'e';
-    vbuf[2] = 'l';
-    vbuf[3] = 'l';
-    vbuf[4] = 'o';
-
-    // ::TTY::putString("[TEST] Before write\n", TTY::Color::WHITE);
-    if(!Drivers::IO::NVMe::API::writeSectors(0, 1, commonBuffer.value()))
-    {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Unknown error while writing sectors to disk!\n", TTY::Color::WHITE);
-    }
-    // ::TTY::putString("[TEST] After write\n", TTY::Color::WHITE);
-
-    // Libc::Memory::kmemset((void*)virtualBuffer, 0, 4096);
-
-    Result<uint64_t> commonBuffer2 = pmm_G->allocFrame();
-    if (!commonBuffer2 && commonBuffer2.error() == Error::OUT_OF_MEMORY) 
-    {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame due to OOM\n", TTY::Color::WHITE);
-    }
-    else if (!commonBuffer2) 
-    {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Could not allocate a free frame due to unknown error\n", TTY::Color::WHITE);
-    }
-
-    uint64_t virtualBuffer2 = vmm_G->physicalToVirtual(commonBuffer2.value());
-    vmm_G->mapPage(virtualBuffer2, commonBuffer2.value(), PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
-
-    Libc::Memory::kmemset((void*)virtualBuffer2, 0, 4096);
-
-    uint8_t* vbuf2 = reinterpret_cast<uint8_t*>(virtualBuffer2);
-
-
-    if (!Drivers::IO::NVMe::API::readSectors(0, 1, commonBuffer2.value()))
-    {
-        ::TTY::putString("[FAIL] ", ::TTY::Color::RED);
-        ::TTY::putString("Error while reading sectors from disk!\n", TTY::Color::WHITE);
-    }
-
-    if (vbuf2[0] == 'h' && vbuf2[1] == 'e' && vbuf2[2] == 'l' && vbuf2[3] == 'l' && vbuf2[4] == 'o')
-    {
-        ::TTY::putString("[PASS] ", ::TTY::Color::LIME);
-        ::TTY::putString("Disk round test passed!\n", TTY::Color::WHITE);
-        return true;
-    }
-    pmm_G->freeFrame(commonBuffer.value());
-    pmm_G->freeFrame(commonBuffer2.value());
-    vmm_G->unMapPage(virtualBuffer);
-    vmm_G->unMapPage(virtualBuffer2);
-    return false;
+    return {};
 }

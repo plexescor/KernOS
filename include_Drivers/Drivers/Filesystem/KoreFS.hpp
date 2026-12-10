@@ -65,11 +65,11 @@ namespace Drivers::Filesystem
 
         // constexpr char MAGIC_BYTE[8] = {'K', 'O', 'R', 'E', 'F', 'S', ' ', ' '};
         VirtualFileSystem::VirtualFileSystemDriver* getVFSDriver();
-        bool writeFreeRegion(FreeRegion* freeRegion, uint64_t driveHeaderStart);
-        bool driveHeaderExists();
+        Result<void> writeFreeRegion(FreeRegion* freeRegion, uint64_t driveHeaderStart);
+        Result<void> driveHeaderExists();
         void printDriveHeader();
-        bool initialise();
-        bool writeDriveHeader();
+        Result<void> initialise();
+        Result<void> writeDriveHeader();
         Result<DriveHeader> readDriveheader();
         Result<FileMetadataHeader> readRootFileMetadataHeader();
 
@@ -81,12 +81,12 @@ namespace Drivers::Filesystem
         Result<FileMetadataHeader> deserializeFileMetadataHeader(uint64_t targetLBA);
         Result<uint64_t> traversePath(const KString& path);
         // actual io
-        bool readFile(KString path, void* out, uint64_t size);
-        bool writeFile(KString path, const void* in, uint64_t size);
-        bool deleteFile(KString path);
-        bool fileExists(KString path);
-        bool createDirectory(KString path);
-        bool deleteDirectory(KString path);
-        bool directoryExists(KString path);
+        Result<void> readFile(const KString& path, const KString& fileName, void* out, uint64_t size);
+        Result<void> writeFile(const KString& path, const KString& fileName, const void* in, uint64_t size);
+        Result<void> deleteFile(const KString& path, const KString& fileName);
+        Result<void> fileExists(const KString& path, const KString& fileName);
+        Result<void> createDirectory(const KString& path, const KString& folderName);
+        Result<void> deleteDirectory(const KString& path, const KString& folderName);
+        Result<void> directoryExists(const KString& path, const KString& folderName);
     }
 }
