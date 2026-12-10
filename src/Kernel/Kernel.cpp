@@ -292,6 +292,30 @@ extern "C" void kernelMain()
 
     callGlobalConstructors(); // may need to mess with initialisation order
 
+    Result<void> result = vfs.createDirectory(KString("/"), KString("home"));
+    if (!result)
+    {
+        TTY::putString("[FAIL] ", TTY::Color::RED);
+        TTY::putString("Create directory failed due to unknown reason!\n", TTY::Color::WHITE);
+    }
+    else
+    {
+        TTY::putString("[PASS] ", TTY::Color::LIME);
+        TTY::putString("Create directory succeeded!\n", TTY::Color::WHITE);
+    }
+
+    Result<void> existsResult = vfs.directoryExists(KString("/"), KString("home"));
+    if (!existsResult)
+    {
+        TTY::putString("[FAIL] ", TTY::Color::RED);
+        TTY::putString("directoryExists check failed!\n", TTY::Color::WHITE);
+    }
+    else
+    {
+        TTY::putString("[PASS] ", TTY::Color::LIME);
+        TTY::putString("directoryExists confirms 'home' exists!\n", TTY::Color::WHITE);
+    }
+
     while (true)
     {
         Commander::handleCommander();

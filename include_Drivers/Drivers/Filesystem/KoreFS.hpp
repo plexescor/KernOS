@@ -80,7 +80,7 @@ namespace Drivers::Filesystem
         Result<FolderDataHeader> deserializeFolderDataHeader(uint64_t targetLBA);
         Result<FileMetadataHeader> deserializeFileMetadataHeader(uint64_t targetLBA);
         Result<uint64_t> traversePath(const KString& path);
-        Result<uint64_t> allocateSectors(uint64_t size);
+        Result<uint64_t> allocateSectors(uint64_t sizeBytes);
         // actual io
         Result<void> readFile(const KString& path, const KString& fileName, void* out, uint64_t size);
         Result<void> writeFile(const KString& path, const KString& fileName, const void* in, uint64_t size);

@@ -22,6 +22,8 @@ enum class Error : uint64_t
     DISK_UNKNOWN_ERROR = 11,
     NO_MATCH = 12, // when two things dont match
     FOLDER_EXPECTED = 13,
+    DISK_FREE_REGION_FULL = 14,
+    DATA_STRUCTURE_MAX_LENGTH_EXCEEDED = 15,
     UNKNOWN_ERROR = 67
 };
 

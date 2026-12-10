@@ -151,7 +151,9 @@ Result<void> Drivers::Filesystem::KoreFS::writeDriveHeader()
     uint64_t reservedRegionSpan = (reservedRegionsBytes + sectorSize - 1) / sectorSize;
     uint64_t rootFolderHeaderStart = 2049 + reservedRegionSpan;
 
-    uint64_t freeRegionStart = rootFolderHeaderStart + 1;
+    uint64_t rootDataSectors = (4096 + sectorSize - 1) / sectorSize;
+    uint64_t freeRegionStart = rootFolderHeaderStart + 1 + rootDataSectors;
+
     uint64_t freeRegionSectorCount = totalSectors - freeRegionStart;
 
     FreeRegion freeRegion = 
@@ -216,6 +218,16 @@ Result<void> Drivers::Filesystem::KoreFS::writeDriveHeader()
     {
         return result2.error();
     }
+    
+    FolderDataHeader rootFolderData = {};
+    rootFolderData.childCount = 0;
+
+    Result<uint64_t> rootDataResult = serializeFolderDataHeader(rootFolderData, rootFolderHeaderStart + 1);
+    if (!rootDataResult)
+    {
+        return rootDataResult.error();
+    }
+
     TTY::putString("[ OK ] ", TTY::Color::GREEN);
     TTY::putString("FileMetadataHeader of root foler \"/\" written successfully to disk!\n", TTY::Color::WHITE);
     pmm_G->freeFrame(buffer.value());
@@ -240,7 +252,7 @@ Result<void> Drivers::Filesystem::KoreFS::writeFreeRegion(FreeRegion *freeRegion
     {
         return buffer.error();
     }
-    
+
     uint64_t bufferVirtual = vmm_G->physicalToVirtual(buffer.value());
     vmm_G->mapPage(bufferVirtual, buffer.value(), PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
 
@@ -688,15 +700,15 @@ Result<uint64_t> Drivers::Filesystem::KoreFS::traversePath(const KString& path)
 
     if (subPaths.getSize() == 0 || (subPaths.getSize() == 1 && subPaths[0] == ""))
     {
-        // it essentially returns the start LBA of FolderDataHeader of the root folder
-        return rootFolderLBA + dataOffsetSectors;
+        // it essentially returns the start LBA of FileMetadataHeader of the root folder
+        return rootFolderLBA;
     }
 
     // reverse the vector 
     // TODO remove this reversing to improve performance
     subPaths.reverse();
 
-    uint64_t finalLBA = rootFolderLBA + dataOffsetSectors;
+    uint64_t finalLBA = rootFolderLBA;
 
     // how will this work: goto root folder header, and in the KMap (after deserializing)
     // find what matches the LBA of subPaths.last();, store its LBA and then pop subPaths
@@ -723,9 +735,86 @@ Result<uint64_t> Drivers::Filesystem::KoreFS::traversePath(const KString& path)
     return finalLBA;
 }
 
-Result<uint64_t> Drivers::Filesystem::KoreFS::allocateSectors(uint64_t size)
+Result<uint64_t> Drivers::Filesystem::KoreFS::allocateSectors(uint64_t sizeBytes)
 {
+    uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
+    uint64_t sectorsNeeded = (sizeBytes + sectorSize - 1) / sectorSize;
 
+    Result<DriveHeader> header = readDriveheader();
+    if (!header) return header.error();
+
+    uint64_t entriesPerSector = sectorSize / sizeof(FreeRegion);
+    uint64_t freeRegionLBA = 2048 + 1;
+
+    Result<uint64_t> buffer = pmm_G->allocFrame();
+    if (!buffer) return buffer.error();
+    uint64_t bufferVirtual = vmm_G->physicalToVirtual(buffer.value());
+    vmm_G->mapPage(bufferVirtual, buffer.value(), PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
+
+    for (uint64_t currentSector = 0; currentSector < header.value().reservedRegionSpan; currentSector++)
+    {
+        Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
+        Result<void> readResult = Drivers::IO::NVMe::API::readSectors(freeRegionLBA + currentSector, 1, buffer.value());
+        if (!readResult)
+        {
+            pmm_G->freeFrame(buffer.value());
+            vmm_G->unMapPage(bufferVirtual);
+            return readResult.error();
+        }
+
+        FreeRegion* regions = reinterpret_cast<FreeRegion*>(bufferVirtual);
+        for (uint64_t i = 0; i < entriesPerSector; i++)
+        {
+            if (regions[i].startSector == 0 && regions[i].sectorSpan == 0)
+                continue; // empty slot, skip
+
+            if (regions[i].sectorSpan >= sectorsNeeded)
+            {
+                uint64_t allocatedStart = regions[i].startSector;
+
+                if (regions[i].sectorSpan == sectorsNeeded)
+                {
+                    regions[i].startSector = 0;
+                    regions[i].sectorSpan = 0;
+                }
+                else
+                {
+                    regions[i].startSector += sectorsNeeded;
+                    regions[i].sectorSpan -= sectorsNeeded;
+                }
+
+                Result<void> writeResult = Drivers::IO::NVMe::API::writeSectors(freeRegionLBA + currentSector, 1, buffer.value());
+                if (!writeResult)
+                {
+                    pmm_G->freeFrame(buffer.value());
+                    vmm_G->unMapPage(bufferVirtual);
+                    return writeResult.error();
+                }
+
+                header.value().usedSpace += sizeBytes;
+                header.value().freeSpace -= sizeBytes;
+
+                Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
+                Libc::Memory::kmemcpy((void*)bufferVirtual, (void*)&header.value(), sizeof(DriveHeader));
+
+                Result<void> headerWriteResult = Drivers::IO::NVMe::API::writeSectors(2048, 1, buffer.value());
+                if (!headerWriteResult)
+                {
+                    pmm_G->freeFrame(buffer.value());
+                    vmm_G->unMapPage(bufferVirtual);
+                    return headerWriteResult.error();
+                }
+
+                pmm_G->freeFrame(buffer.value());
+                vmm_G->unMapPage(bufferVirtual);
+                return allocatedStart;
+            }
+        }
+    }
+
+    pmm_G->freeFrame(buffer.value());
+    vmm_G->unMapPage(bufferVirtual);
+    return Error::DISK_FREE_REGION_FULL; 
 }
 
 Result<void> Drivers::Filesystem::KoreFS::readFile(const KString& path, const KString& fileName, void* out, uint64_t size)
@@ -750,13 +839,13 @@ Result<void> Drivers::Filesystem::KoreFS::fileExists(const KString& path, const 
 
 Result<void> Drivers::Filesystem::KoreFS::createDirectory(const KString& path, const KString& folderName)
 {
-    // TODO: update DriveHeader/FreeRegion with correct(new) values
     // get the LBA of the folder(also called target folder) which will contain our new folder
     Result<uint64_t> targetFolderMetadataHeaderLBA = traversePath(path);
     if (!targetFolderMetadataHeaderLBA) return targetFolderMetadataHeaderLBA.error();
 
     Result<FileMetadataHeader> targetFolderMetadataHeader = deserializeFileMetadataHeader(targetFolderMetadataHeaderLBA.value());
     if (!targetFolderMetadataHeader) return targetFolderMetadataHeader.error();
+
     if (targetFolderMetadataHeader.value().type != 1) return Error::FOLDER_EXPECTED;
 
     uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
@@ -766,10 +855,49 @@ Result<void> Drivers::Filesystem::KoreFS::createDirectory(const KString& path, c
     if (!targetFolderDataHeader) return targetFolderDataHeader.error();
 
     KMap<KString, uint64_t>& children = targetFolderDataHeader.value().children; 
-    FileMetadataHeader header = 
-    {
 
-    };
+    if (children.get(folderName))
+    {
+        return Error::OBJECT_ALREADY_EXISTS;
+    }
+
+    if (folderName.getLength() + 1 > sizeof(FileMetadataHeader::name))
+    {
+        return Error::DATA_STRUCTURE_MAX_LENGTH_EXCEEDED;
+    }
+    // allocate a single sector for this new FileMetadataHeader and (FolderDataHeader)
+    Result<uint64_t> newFolderMetadataLBA = allocateSectors(2);
+    if (!newFolderMetadataLBA) return newFolderMetadataLBA.error();
+
+    FileMetadataHeader header = {};
+    Libc::Memory::kmemset(header.name, 0, sizeof(header.name));
+    Libc::Memory::kmemcpy(header.name, folderName.toCString(), folderName.getLength() + 1);
+
+    header.magic[0] = 'K'; header.magic[1] = 'O'; header.magic[2] = 'R'; header.magic[3] = 'E';
+    header.magic[4] = 'F'; header.magic[5] = 'I'; header.magic[6] = 'L'; header.magic[7] = 'E';
+    header.sizeBytes = 0;
+    header.sectorSpan = 0;
+    header.type = 1; // folder
+    header.flags = 0;
+    header.dataOffset = sectorSize; // FolderDataHeader lives exactly 1 sector after this 
+    header.chunkCount = 0;
+
+    Result<uint64_t> metadataResult = serializeFileMetadataHeader(header, newFolderMetadataLBA.value());
+    if (!metadataResult) return metadataResult.error();
+
+    FolderDataHeader newFolderData = {};
+    newFolderData.childCount = 0;
+
+    Result<uint64_t> dataResult = serializeFolderDataHeader(newFolderData, newFolderMetadataLBA.value() + 1);
+    if (!dataResult) return dataResult.error();
+
+    Result<uint64_t&> insertResult = children.insert(folderName, newFolderMetadataLBA.value());
+    if (!insertResult) return insertResult.error();
+    targetFolderDataHeader.value().childCount++;
+    // Serialize the target folder also as its children also changed
+    Result<uint64_t> result2 = serializeFolderDataHeader(targetFolderDataHeader.value(), targetFolderMetadataHeaderLBA.value() + dataOffsetSectors);
+    if (!result2) return result2.error();
+
     return {};
 }
 
@@ -780,5 +908,30 @@ Result<void> Drivers::Filesystem::KoreFS::deleteDirectory(const KString& path, c
 
 Result<void> Drivers::Filesystem::KoreFS::directoryExists(const KString& path, const KString& folderName)
 {
+    // get the LBA of the folder which should contain folderName
+    Result<uint64_t> targetFolderMetadataHeaderLBA = traversePath(path);
+    if (!targetFolderMetadataHeaderLBA) return targetFolderMetadataHeaderLBA.error();
+
+    Result<FileMetadataHeader> targetFolderMetadataHeader = deserializeFileMetadataHeader(targetFolderMetadataHeaderLBA.value());
+    if (!targetFolderMetadataHeader) return targetFolderMetadataHeader.error();
+
+    if (targetFolderMetadataHeader.value().type != 1) return Error::FOLDER_EXPECTED;
+
+    uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
+    uint64_t dataOffsetSectors = (targetFolderMetadataHeader.value().dataOffset + sectorSize - 1) / sectorSize;
+
+    Result<FolderDataHeader> targetFolderDataHeader = deserializeFolderDataHeader(targetFolderMetadataHeaderLBA.value() + dataOffsetSectors);
+    if (!targetFolderDataHeader) return targetFolderDataHeader.error();
+    KMap<KString, uint64_t>& children = targetFolderDataHeader.value().children;
+
+    for (uint64_t i = 0; i < children.getSize(); i++)
+    {
+        // this chain is fucking unsafe as we ignore all the Result<T> for debugging sanity, erbg34gggrtfd
+        TTY::putString(children.getEntries().value().at(i).value().key, TTY::Color::MAGENTA);
+    }
+    TTY::putString("\n", TTY::Color::WHITE);
+    Result<uint64_t&> found = children.get(folderName);
+    if (!found) return Error::OBJECT_NOT_FOUND;
+
     return {};
 }
