@@ -21,6 +21,7 @@ enum class Error : uint64_t
     DISK_READ_ERROR = 10,
     DISK_UNKNOWN_ERROR = 11,
     NO_MATCH = 12, // when two things dont match
+    FOLDER_EXPECTED = 13,
     UNKNOWN_ERROR = 67
 };
 
@@ -38,7 +39,12 @@ struct [[nodiscard]] Result
         Result(Error err): error_Internal(err), value_Internal{}, isValueValid(false) {}; // if theres an error
 
         bool isOk() const { return error_Internal == Error::NONE; }
-        T value() const 
+        T& value()
+        {
+            if (!isValueValid) kpanic("value() called on a Result<Error>"); 
+            return value_Internal; 
+        }
+        const T& value() const 
         {
             if (!isValueValid) kpanic("value() called on a Result<Error>"); 
             return value_Internal; 

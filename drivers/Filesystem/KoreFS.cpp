@@ -723,6 +723,11 @@ Result<uint64_t> Drivers::Filesystem::KoreFS::traversePath(const KString& path)
     return finalLBA;
 }
 
+Result<uint64_t> Drivers::Filesystem::KoreFS::allocateSectors(uint64_t size)
+{
+
+}
+
 Result<void> Drivers::Filesystem::KoreFS::readFile(const KString& path, const KString& fileName, void* out, uint64_t size)
 {
     return {};
@@ -745,6 +750,22 @@ Result<void> Drivers::Filesystem::KoreFS::fileExists(const KString& path, const 
 
 Result<void> Drivers::Filesystem::KoreFS::createDirectory(const KString& path, const KString& folderName)
 {
+    // TODO: update DriveHeader/FreeRegion with correct(new) values
+    // get the LBA of the folder(also called target folder) which will contain our new folder
+    Result<uint64_t> targetFolderMetadataHeaderLBA = traversePath(path);
+    if (!targetFolderMetadataHeaderLBA) return targetFolderMetadataHeaderLBA.error();
+
+    Result<FileMetadataHeader> targetFolderMetadataHeader = deserializeFileMetadataHeader(targetFolderMetadataHeaderLBA.value());
+    if (!targetFolderMetadataHeader) return targetFolderMetadataHeader.error();
+    if (targetFolderMetadataHeader.value().type != 1) return Error::FOLDER_EXPECTED;
+
+    uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
+    uint64_t dataOffsetSectors = (targetFolderMetadataHeader.value().dataOffset + sectorSize - 1) / sectorSize;
+
+    Result<FolderDataHeader> targetFolderDataHeader = deserializeFolderDataHeader(targetFolderMetadataHeaderLBA.value() + dataOffsetSectors);
+    if (!targetFolderDataHeader) return targetFolderDataHeader.error();
+
+    KMap<KString, uint64_t>& children = targetFolderDataHeader.value().children; 
     FileMetadataHeader header = 
     {
 
