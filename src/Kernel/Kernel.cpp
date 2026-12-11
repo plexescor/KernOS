@@ -68,6 +68,41 @@ static void halt()
 	}
 }
 
+const char* errorToString(Error err)
+{
+    switch (err)
+    {
+        case Error::NONE: return "NONE";
+        case Error::NULL_POINTER: return "NULL_POINTER";
+        case Error::FILE_NOT_FOUND: return "FILE_NOT_FOUND";
+        case Error::OUT_OF_MEMORY: return "OUT_OF_MEMORY";
+        case Error::OUT_OF_RANGE: return "OUT_OF_RANGE";
+        case Error::OBJECT_NOT_FOUND: return "OBJECT_NOT_FOUND";
+        case Error::OBJECT_ALREADY_EXISTS: return "OBJECT_ALREADY_EXISTS";
+        case Error::DATA_STRUCTURE_EMPTY: return "DATA_STRUCTURE_EMPTY";
+        case Error::DATA_STRUCTURE_FULL: return "DATA_STRUCTURE_FULL";
+        case Error::DISK_WRITE_ERROR: return "DISK_WRITE_ERROR";
+        case Error::DISK_READ_ERROR: return "DISK_READ_ERROR";
+        case Error::DISK_UNKNOWN_ERROR: return "DISK_UNKNOWN_ERROR";
+        case Error::NO_MATCH: return "NO_MATCH";
+        case Error::FOLDER_EXPECTED: return "FOLDER_EXPECTED";
+        case Error::DISK_FREE_REGION_FULL: return "DISK_FREE_REGION_FULL";
+        case Error::DATA_STRUCTURE_MAX_LENGTH_EXCEEDED: return "DATA_STRUCTURE_MAX_LENGTH_EXCEEDED";
+        case Error::UNKNOWN_ERROR: return "UNKNOWN_ERROR";
+        default: return "INVALID_ERROR_VALUE";
+    }
+}
+
+void debugPrintU64(uint64_t value, TTY::Color color)
+{
+    char buf[21];
+    int i = 20;
+    buf[i] = '\0';
+    if (value == 0) { buf[--i] = '0'; }
+    while (value > 0) { buf[--i] = '0' + (value % 10); value /= 10; }
+    TTY::putString(&buf[i], color);
+}
+
 #include <stdint.h>
 // TODO; Change all acronyms to uppercase
 KString uint64ToString(uint64_t value)
@@ -292,30 +327,78 @@ extern "C" void kernelMain()
 
     callGlobalConstructors(); // may need to mess with initialisation order
 
-    Result<void> result = vfs.createDirectory(KString("/"), KString("home"));
-    if (!result)
     {
-        TTY::putString("[FAIL] ", TTY::Color::RED);
-        TTY::putString("Create directory failed due to unknown reason!\n", TTY::Color::WHITE);
-    }
-    else
-    {
-        TTY::putString("[PASS] ", TTY::Color::LIME);
-        TTY::putString("Create directory succeeded!\n", TTY::Color::WHITE);
-    }
-
-    Result<void> existsResult = vfs.directoryExists(KString("/"), KString("home"));
-    if (!existsResult)
-    {
-        TTY::putString("[FAIL] ", TTY::Color::RED);
-        TTY::putString("directoryExists check failed!\n", TTY::Color::WHITE);
-    }
-    else
-    {
-        TTY::putString("[PASS] ", TTY::Color::LIME);
-        TTY::putString("directoryExists confirms 'home' exists!\n", TTY::Color::WHITE);
+        Result<void> result = vfs.createDirectory(KString("/"), KString("home"));
+        if (!result)
+        {
+            TTY::putString("[FAIL] ", TTY::Color::RED);
+            TTY::putString("Create directory failed due to unknown reason!\n", TTY::Color::WHITE);
+        }
+        else
+        {
+            TTY::putString("[PASS] ", TTY::Color::LIME);
+            TTY::putString("Create directory succeeded!\n", TTY::Color::WHITE);
+        }
     }
 
+    {
+        Result<void> result = vfs.createDirectory(KString("/home/"), KString("major"));
+        if (!result)
+        {
+            TTY::putString("[FAIL] ", TTY::Color::RED);
+            TTY::putString("Create directory failed: ", TTY::Color::WHITE);
+            TTY::putString(errorToString(result.error()), TTY::Color::RED);
+            TTY::putString("\n", TTY::Color::WHITE);
+        }
+        else
+        {
+            TTY::putString("[PASS] ", TTY::Color::LIME);
+            TTY::putString("Create directory succeeded!\n", TTY::Color::WHITE);
+        }
+    }
+    
+    {
+        Result<void> existsResult = vfs.directoryExists(KString("/"), KString("home"));
+        if (!existsResult)
+        {
+            TTY::putString("[FAIL] ", TTY::Color::RED);
+            TTY::putString("directoryExists check failed!\n", TTY::Color::WHITE);
+        }
+        else
+        {
+            TTY::putString("[PASS] ", TTY::Color::LIME);
+            TTY::putString("directoryExists confirms 'home' exists!\n", TTY::Color::WHITE);
+        }
+    }
+
+    {
+        Result<void> existsResult = vfs.directoryExists(KString("/home/"), KString("major"));
+        if (!existsResult)
+        {
+            TTY::putString("[FAIL] ", TTY::Color::RED);
+            TTY::putString("directoryExists check failed!\n", TTY::Color::WHITE);
+        }
+        else
+        {
+            TTY::putString("[PASS] ", TTY::Color::LIME);
+            TTY::putString("directoryExists confirms 'major' exists!\n", TTY::Color::WHITE);
+        }
+    }
+    
+    {
+        Result<void> deleteResult = vfs.deleteDirectory(KString("/"), KString("home"));
+        if (!deleteResult)
+        {
+            TTY::putString("[FAIL] ", TTY::Color::RED);
+            TTY::putString("deleteDirectory delete failed!\n", TTY::Color::WHITE);
+        }
+        else
+        {
+            TTY::putString("[PASS] ", TTY::Color::LIME);
+            TTY::putString("deleteDirectory delete passed!\n", TTY::Color::WHITE);
+        }
+    }
+    
     while (true)
     {
         Commander::handleCommander();

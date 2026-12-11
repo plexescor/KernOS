@@ -1,11 +1,16 @@
 #include "Memory/PhysicalMemoryManager.hpp"
 #include "Libc/Memory.hpp"
+#include "TTY/TTY.hpp"
 #include "limine.h"
 #include <cstdint>
 #include <cstddef>
 
 #include "Type/Result.hpp"
 
+
+extern KString uint64ToHex(uint64_t value);
+extern KString uint64ToString(uint64_t value);
+extern void debugPrintU64(uint64_t value, TTY::Color color);
 #define LIMINE_MEMMAP_REQUEST { LIMINE_COMMON_MAGIC, 0x67cf3d9d378a806f, 0xe304acdfc50c3c62 }
 #define LIMINE_HHDM_REQUEST { LIMINE_COMMON_MAGIC, 0x48dcf1cb8ad2b852, 0x63984e959a98244b }
 
@@ -145,9 +150,11 @@ bool PhysicalMemoryManager::initialiseBitmap()
 // Returns physical address of a page
 Result<uint64_t> PhysicalMemoryManager::allocFrame()
 {
+    // TTY::putString("[DEBUG] allocFrame freePages=", TTY::Color::YELLOW);
+    // debugPrintU64(this->freePages, TTY::Color::YELLOW);
+    // TTY::putString("\n", TTY::Color::WHITE);
     for (uint64_t byte = 0; byte < bitmapBytes; byte++)
     {
-        // If all bits are occupied continue
         if (bitmap[byte] == 0xFF)
         {
             continue;
@@ -155,7 +162,6 @@ Result<uint64_t> PhysicalMemoryManager::allocFrame()
 
         for (uint64_t bit = 0; bit < 8; bit++)
         {
-            // If found 0 at a bit, mark it as used
             if (!(bitmap[byte] & (1 << bit)))
             {
                 bitmap[byte] |= (1 << bit);
@@ -166,12 +172,23 @@ Result<uint64_t> PhysicalMemoryManager::allocFrame()
             }
         }
     }
+    // TTY::putString(" freePages=", TTY::Color::RED);
+    // debugPrintU64(this->freePages, TTY::Color::RED);
+    // TTY::putString("\n", TTY::Color::WHITE);
     return Error::OUT_OF_MEMORY; // OOM
 }
 
 // Returns the start address of the contiguous pages
 Result<uint64_t> PhysicalMemoryManager::allocFrames(uint64_t count)
 {
+    // TTY::putString("[DEBUG] allocFrames count=", TTY::Color::YELLOW);
+    // debugPrintU64(count, TTY::Color::YELLOW);
+    // TTY::putString(" freePages=", TTY::Color::YELLOW);
+    // debugPrintU64(this->freePages, TTY::Color::YELLOW);
+    // TTY::putString(" totalPages=", TTY::Color::YELLOW);
+    // debugPrintU64(this->totalPages, TTY::Color::YELLOW);
+    // TTY::putString("\n", TTY::Color::WHITE);
+
     // make sure to manually multiple PAGE_SIZE when we return the start
     uint64_t contiguous = 0;
     uint64_t start = 0;
@@ -211,6 +228,11 @@ Result<uint64_t> PhysicalMemoryManager::allocFrames(uint64_t count)
             }
         }
     }
+    // TTY::putString("[DEBUG] allocFrames FAILED count=", TTY::Color::RED);
+    // debugPrintU64(count, TTY::Color::RED);
+    // TTY::putString(" freePages=", TTY::Color::RED);
+    // debugPrintU64(this->freePages, TTY::Color::RED);
+    // TTY::putString("\n", TTY::Color::WHITE);
     return Error::OUT_OF_MEMORY;
 }
 

@@ -81,12 +81,14 @@ namespace Drivers::Filesystem
         Result<FileMetadataHeader> deserializeFileMetadataHeader(uint64_t targetLBA);
         Result<uint64_t> traversePath(const KString& path);
         Result<uint64_t> allocateSectors(uint64_t sizeBytes);
+        Result<void> freeSectors(uint64_t sectorStart, uint64_t sectorSpan);
         // actual io
         Result<void> readFile(const KString& path, const KString& fileName, void* out, uint64_t size);
         Result<void> writeFile(const KString& path, const KString& fileName, const void* in, uint64_t size);
         Result<void> deleteFile(const KString& path, const KString& fileName);
         Result<void> fileExists(const KString& path, const KString& fileName);
         Result<void> createDirectory(const KString& path, const KString& folderName);
+        Result<void> deleteDirectoryRecursive(uint64_t folderLBA);
         Result<void> deleteDirectory(const KString& path, const KString& folderName);
         Result<void> directoryExists(const KString& path, const KString& folderName);
     }

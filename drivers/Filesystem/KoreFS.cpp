@@ -718,13 +718,13 @@ Result<uint64_t> Drivers::Filesystem::KoreFS::traversePath(const KString& path)
         Result<KString&> nameToFind = subPaths.last();
         if (!nameToFind) return nameToFind.error();
 
-        // if (nameToFind.value() == "")
-        // {
-        //     subPaths.pop();
-        //     continue;
-        // }
-        // we now know what name to find, serialise that now
-        Result<FolderDataHeader> folderDataHeader = deserializeFolderDataHeader(finalLBA);
+        Result<FileMetadataHeader> currentMetaHeader = deserializeFileMetadataHeader(finalLBA);
+        if (!currentMetaHeader) return currentMetaHeader.error();
+
+        uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
+        uint64_t dataOffsetSectors = (currentMetaHeader.value().dataOffset + sectorSize - 1) / sectorSize;
+
+        Result<FolderDataHeader> folderDataHeader = deserializeFolderDataHeader(finalLBA + dataOffsetSectors);
         if (!folderDataHeader) return folderDataHeader.error();
 
         // Get the value of the LBA of the specified nameToFind
@@ -818,6 +818,74 @@ Result<uint64_t> Drivers::Filesystem::KoreFS::allocateSectors(uint64_t sizeBytes
     return Error::DISK_FREE_REGION_FULL; 
 }
 
+Result<void> Drivers::Filesystem::KoreFS::freeSectors(uint64_t sectorStart, uint64_t sectorSpan)
+{
+    Result<DriveHeader> header = readDriveheader();
+    if (!header) return header.error();
+
+    uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
+    uint64_t entriesPerSector = sectorSize / sizeof(FreeRegion);
+    uint64_t freeRegionLBA = 2048 + 1;
+
+    Result<uint64_t> buffer = pmm_G->allocFrame();
+    if (!buffer) return buffer.error();
+    uint64_t bufferVirtual = vmm_G->physicalToVirtual(buffer.value());
+    vmm_G->mapPage(bufferVirtual, buffer.value(), PAGE_NX | PAGE_PRESENT | PAGE_WRITABLE);
+
+    for (uint64_t currentSector = 0; currentSector < header.value().reservedRegionSpan; currentSector++)
+    {
+        Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
+        Result<void> readResult = Drivers::IO::NVMe::API::readSectors(freeRegionLBA + currentSector, 1, buffer.value());
+        if (!readResult)
+        {
+            pmm_G->freeFrame(buffer.value());
+            vmm_G->unMapPage(bufferVirtual);
+            return readResult.error();
+        }
+
+        FreeRegion* regions = reinterpret_cast<FreeRegion*>(bufferVirtual);
+        for (uint64_t i = 0; i < entriesPerSector; i++)
+        {
+            if (regions[i].startSector == 0 && regions[i].sectorSpan == 0)
+            {
+                regions[i].startSector = sectorStart;
+                regions[i].sectorSpan = sectorSpan;
+
+                Result<void> writeResult = Drivers::IO::NVMe::API::writeSectors(freeRegionLBA + currentSector, 1, buffer.value());
+                if (!writeResult)
+                {
+                    pmm_G->freeFrame(buffer.value());
+                    vmm_G->unMapPage(bufferVirtual);
+                    return writeResult.error();
+                }
+
+                header.value().usedSpace -= sectorSpan * sectorSize;
+                header.value().freeSpace += sectorSpan * sectorSize;
+                header.value().freeRegionCount++;
+
+                Libc::Memory::kmemset((void*)bufferVirtual, 0, 4096);
+                Libc::Memory::kmemcpy((void*)bufferVirtual, (void*)&header.value(), sizeof(DriveHeader));
+
+                Result<void> headerWriteResult = Drivers::IO::NVMe::API::writeSectors(2048, 1, buffer.value());
+                if (!headerWriteResult)
+                {
+                    pmm_G->freeFrame(buffer.value());
+                    vmm_G->unMapPage(bufferVirtual);
+                    return headerWriteResult.error();
+                }
+
+                pmm_G->freeFrame(buffer.value());
+                vmm_G->unMapPage(bufferVirtual);
+                return {};
+            }
+        }
+    }
+
+    pmm_G->freeFrame(buffer.value());
+    vmm_G->unMapPage(bufferVirtual);
+    return Error::DATA_STRUCTURE_FULL;
+}
+
 Result<void> Drivers::Filesystem::KoreFS::readFile(const KString& path, const KString& fileName, void* out, uint64_t size)
 {
     return {};
@@ -867,7 +935,7 @@ Result<void> Drivers::Filesystem::KoreFS::createDirectory(const KString& path, c
         return Error::DATA_STRUCTURE_MAX_LENGTH_EXCEEDED;
     }
     // allocate a single sector for this new FileMetadataHeader and (FolderDataHeader)
-    Result<uint64_t> newFolderMetadataLBA = allocateSectors(2);
+    Result<uint64_t> newFolderMetadataLBA = allocateSectors(sectorSize * 2);
     if (!newFolderMetadataLBA) return newFolderMetadataLBA.error();
 
     FileMetadataHeader header = {};
@@ -902,8 +970,76 @@ Result<void> Drivers::Filesystem::KoreFS::createDirectory(const KString& path, c
     return {};
 }
 
+Result<void> Drivers::Filesystem::KoreFS::deleteDirectoryRecursive(uint64_t folderLBA)
+{
+    Result<FileMetadataHeader> metaHeader = deserializeFileMetadataHeader(folderLBA);
+    if (!metaHeader) return metaHeader.error();
+
+    if (metaHeader.value().type == 0)
+    {
+        return freeSectors(folderLBA, metaHeader.value().sectorSpan);
+    }
+
+    uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
+    uint64_t dataOffsetSectors = (metaHeader.value().dataOffset + sectorSize - 1) / sectorSize;
+
+    Result<FolderDataHeader> dataHeader = deserializeFolderDataHeader(folderLBA + dataOffsetSectors);
+    if (!dataHeader) return dataHeader.error();
+
+    Result<const KVector<KMap<KString, uint64_t>::Entry>&> entriesResult = dataHeader.value().children.getEntries();
+    if (entriesResult)
+    {
+        KVector<uint64_t> childLBAs;
+        for (uint64_t i = 0; i < dataHeader.value().children.getSize(); i++)
+        {
+            childLBAs.push(entriesResult.value()[i].value);
+        }
+
+        for (uint64_t i = 0; i < childLBAs.getSize(); i++)
+        {
+            Result<void> childResult = deleteDirectoryRecursive(childLBAs[i]);
+            if (!childResult) return childResult.error();
+        }
+    }
+
+    return freeSectors(folderLBA, 2);
+}
+
+// Recurses and auto deletes files also
 Result<void> Drivers::Filesystem::KoreFS::deleteDirectory(const KString& path, const KString& folderName)
 {
+    // get the LBA of the folder(also called target folder) which contains our folderName
+    Result<uint64_t> targetFolderMetadataHeaderLBA = traversePath(path);
+    if (!targetFolderMetadataHeaderLBA) return targetFolderMetadataHeaderLBA.error();
+
+    Result<FileMetadataHeader> targetFolderMetadataHeader = deserializeFileMetadataHeader(targetFolderMetadataHeaderLBA.value());
+    if (!targetFolderMetadataHeader) return targetFolderMetadataHeader.error();
+
+    uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
+    uint64_t dataOffsetSectors = (targetFolderMetadataHeader.value().dataOffset + sectorSize - 1) / sectorSize;
+
+    Result<FolderDataHeader> targetFolderDataHeader = deserializeFolderDataHeader(targetFolderMetadataHeaderLBA.value() + dataOffsetSectors);
+    if (!targetFolderDataHeader) return targetFolderDataHeader.error();
+
+    if (targetFolderDataHeader.value().childCount == 0) return Error::DATA_STRUCTURE_EMPTY;
+
+    // Now remove the desired folderName from our FolderDataHeader
+    KMap<KString, uint64_t>& children = targetFolderDataHeader.value().children;
+    Result<uint64_t&> folderNameGetResult = children.get(folderName);
+    if (!folderNameGetResult) return folderNameGetResult.error();
+
+    uint64_t folderNameLBA = folderNameGetResult.value();
+
+    // It auto frees the the current one itself, recursively
+    Result<void> destroyResult = deleteDirectoryRecursive(folderNameLBA);
+    if (!destroyResult) return destroyResult.error();
+
+    Result<uint64_t> removeResult = children.remove(folderName);
+    if (!removeResult) return removeResult.error();
+
+    targetFolderDataHeader.value().childCount--;
+    Result<uint64_t> result2 = serializeFolderDataHeader(targetFolderDataHeader.value(), targetFolderMetadataHeaderLBA.value() + dataOffsetSectors);
+    if (!result2) return result2.error();
     return {};
 }
 

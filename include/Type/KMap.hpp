@@ -1,8 +1,5 @@
 #pragma once
-#include <cstddef>
 #include <cstdint>
-#include "Kernel/Prelude.hpp"
-#include "Libc/Memory.hpp"
 #include "Type/KVector.hpp"
 #include "Type/Result.hpp"
 #include "Utility/Utility.hpp"
@@ -115,18 +112,23 @@ class KMap
             return true;
         }
 
-        Result<bool> remove(const K& key)
+        Result<V> remove(const K& key)
         {
             for (uint64_t i = 0; i < entries.getSize(); i++)
             {
                 if (entries[i].key == key)
                 {
-                    entries[i] = Utility::kmove(entries[entries.getSize() - 1]);
+                    V value = Utility::kmove(entries[i].value);
+                    uint64_t lastIndex = entries.getSize() - 1;
+                    if (i != lastIndex)
+                    {
+                        entries[i] = Utility::kmove(entries[lastIndex]);
+                    }
                     entries.pop();
-                    return true;
+                    return Utility::kmove(value);
                 }
             }
-            return false;
+            return Error::OBJECT_NOT_FOUND;
         }
         
         uint64_t getSize() const
