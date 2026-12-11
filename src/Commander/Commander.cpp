@@ -155,6 +155,13 @@ void Commander::printMemory()
     TTY::putString(uint64ToString(pmm_G->usedPages / 256), TTY::Color::YELLOW);
     TTY::putString(" MiB)\n", TTY::Color::SILVER);
 
+    // Kernel only
+    TTY::putString("Kernel:", TTY::Color::CYAN);
+    TTY::putString(uint64ToString(pmm_G->kernelUsedPages), TTY::Color::WHITE);
+    TTY::putString(" pages (", TTY::Color::SILVER);
+    TTY::putString(uint64ToString(pmm_G->kernelUsedPages / 256), TTY::Color::YELLOW);
+    TTY::putString(" MiB)\n", TTY::Color::SILVER);
+
     // Free
     TTY::putString("Free:  ", TTY::Color::CYAN);
     TTY::putString(uint64ToString(pmm_G->freePages), TTY::Color::WHITE);

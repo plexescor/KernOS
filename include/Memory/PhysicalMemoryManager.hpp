@@ -26,4 +26,5 @@ class PhysicalMemoryManager
         uint64_t bitmapBytes;
         uint64_t usedPages;
         uint64_t freePages;
+        uint64_t kernelUsedPages;
 };

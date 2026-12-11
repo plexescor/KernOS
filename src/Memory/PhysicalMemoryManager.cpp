@@ -37,6 +37,7 @@ PhysicalMemoryManager::PhysicalMemoryManager()
     this->totalUsable = 0;
     this->usedPages = 0;
     this->freePages = 0;
+    this->kernelUsedPages = 0;
     this->findMaxAndUsableMemory();
     bool _ = this->initialiseBitmap();
 }
@@ -168,6 +169,7 @@ Result<uint64_t> PhysicalMemoryManager::allocFrame()
                 uint64_t page = byte * 8 + bit;
                 this->freePages--;
                 this->usedPages++;
+                this->kernelUsedPages++;
                 return page * PAGE_SIZE;
             }
         }
@@ -218,6 +220,7 @@ Result<uint64_t> PhysicalMemoryManager::allocFrames(uint64_t count)
                         bitmap[i / 8] |= (1 << (i % 8));
                         freePages--;
                         usedPages++;
+                        kernelUsedPages++;
                     }
                     return start * PAGE_SIZE;
                 }
@@ -251,6 +254,7 @@ void PhysicalMemoryManager::freeFrame(uint64_t address)
 
     bitmap[byte] &= ~(1 << bit);
     this->usedPages--;
+    this->kernelUsedPages--;
     this->freePages++;
 }
 

@@ -16,7 +16,7 @@ namespace Libc
     namespace Memory
     {
         #define KERNEL_HEAP_START     0xFFFFB00000000000
-        #define KERNEL_HEAP_INITIAL   (1024ULL * 1024ULL * 16ULL)
+        #define KERNEL_HEAP_INITIAL   (1024ULL * 1024ULL * 8ULL)
         #define KERNEL_HEAP_MAX       0xFFFFC00000000000
         struct BlockHeader
         {
