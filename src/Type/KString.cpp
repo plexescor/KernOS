@@ -34,6 +34,21 @@ KString& KString::operator=(const char* other)
     return *this;
 }
 
+KString& KString::operator=(KString&& other) noexcept
+{
+    if (this == &other) return *this;
+    Libc::Memory::kfree((void*)(this->characterBuffer));
+
+    this->characterBuffer = other.characterBuffer;
+    this->length = other.length;
+    this->totalAllocatedCapacity = other.totalAllocatedCapacity;
+
+    other.characterBuffer = nullptr;
+    other.length = 0;
+    other.totalAllocatedCapacity = 0;
+    return *this;
+}
+
 KString::KString(): characterBuffer(nullptr), length(0), totalAllocatedCapacity(0)
 {}
 

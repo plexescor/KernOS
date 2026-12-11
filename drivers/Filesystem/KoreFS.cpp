@@ -191,7 +191,8 @@ Result<void> Drivers::Filesystem::KoreFS::writeDriveHeader()
 
     Libc::Memory::kmemcpy((void*)bufferVirtual, (void*)&header, sizeof(header));
 
-    Drivers::IO::NVMe::API::writeSectors(2048, 1, buffer.value());
+    Result<void> writeResult = Drivers::IO::NVMe::API::writeSectors(2048, 1, buffer.value());
+    if (!writeResult) return writeResult.error();
     
     Result<void> result = Drivers::Filesystem::KoreFS::writeFreeRegion(&freeRegion, 2048);
     if (!result) return result.error();
@@ -695,8 +696,8 @@ Result<uint64_t> Drivers::Filesystem::KoreFS::traversePath(const KString& path)
     if (!rootFileHeader) return rootFileHeader.error();
 
     // dataOffset is stored in bytes; convert to whole sectors before adding to an LBA
-    uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
-    uint64_t dataOffsetSectors = (rootFileHeader.value().dataOffset + sectorSize - 1) / sectorSize;
+    // uint64_t sectorSize = Drivers::IO::NVMe::API::getSectorSize();
+    // uint64_t dataOffsetSectors = (rootFileHeader.value().dataOffset + sectorSize - 1) / sectorSize;
 
     if (subPaths.getSize() == 0 || (subPaths.getSize() == 1 && subPaths[0] == ""))
     {

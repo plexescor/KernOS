@@ -9,6 +9,7 @@ class KString
         KString& operator+=(char other);
         KString& operator=(const char* other);
         KString& operator=(const KString& other);
+        KString& operator=(KString&& other) noexcept;
         KString operator+(char other) const; // KString + "char"
         KString operator+(const char* other) const; // KString + "const char*"
         KString operator+(const KString& other) const; // KString + KString
